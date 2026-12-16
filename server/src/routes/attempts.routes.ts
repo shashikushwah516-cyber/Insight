@@ -11,31 +11,36 @@ import {
   toAttemptSummary,
 } from '../services/attempt.service.js';
 import { gradeAttempt, readSelected, readMarked } from '../services/grading.service.js';
-import { toPublicQuestions } from '../services/question.service.js';
-import type { StartAttemptResult } from '../../../shared/types.js';
+import { toPublicQuestions, type QuestionLike } from '../services/question.service.js';
+import type { GradeResult, StartAttemptResult } from '../../../shared/types.js';
 
 export const attemptRouter = Router();
 export const attemptsRouter = attemptRouter;
 
-const startSchema = z.object({
-  examId: z.string().min(1),
-  code: z.string().optional(),
-  title: z.string().optional(),
-  mode: z.enum(['exam', 'practice']).default('exam'),
-});
+const startSchema = z
+  .object({
+    examId: z.string().min(1),
+    code: z.string().optional(),
+    title: z.string().optional(),
+    mode: z.enum(['exam', 'practice']).default('exam'),
+  })
+  .strict();
 
 const idParam = z.object({ id: z.string().min(1) });
 
-const stateSchema = z.object({
-  currentIndex: z.number().int().min(0).optional(),
-  selectedOptions: z.record(z.string(), z.number().int().min(1).max(9)).optional(),
-  markedForReview: z.record(z.string(), z.boolean()).optional(),
-  visitedQuestions: z.record(z.string(), z.boolean()).optional(),
-});
+const stateSchema = z
+  .object({
+    currentIndex: z.number().int().min(0).optional(),
+    selectedOptions: z.record(z.string(), z.number().int().min(1).max(9)).optional(),
+    markedForReview: z.record(z.string(), z.boolean()).optional(),
+    visitedQuestions: z.record(z.string(), z.boolean()).optional(),
+    idempotencyKey: z.string().max(128).optional(),
+  })
+  .strict();
 
-/** Summary shape shared by the start and question endpoints. */
 function summaryOf(exam: {
-  _id: unknown;
+  _id?: unknown;
+  id?: string;
   code: string;
   title: string;
   description: string;
@@ -44,10 +49,14 @@ function summaryOf(exam: {
   totalMarks: number;
   negativeMarking: number;
   difficulty: string;
+  instructions?: string[];
+  version?: number;
+  isPractice?: boolean;
+  showExplanationsAfterSubmit?: boolean;
   questions: { section: string }[];
 }): StartAttemptResult['exam'] {
   return {
-    id: String(exam._id),
+    id: String(exam._id ?? exam.id ?? ''),
     code: exam.code,
     title: exam.title,
     description: exam.description,
@@ -59,6 +68,10 @@ function summaryOf(exam: {
         ? `-${exam.negativeMarking} marks per incorrect response`
         : 'No negative marking (Practice)',
     difficulty: exam.difficulty,
+    instructions: exam.instructions ?? [],
+    version: exam.version ?? 1,
+    isPractice: Boolean(exam.isPractice || exam.negativeMarking === 0),
+    showExplanationsAfterSubmit: exam.showExplanationsAfterSubmit !== false,
     sections: [...new Set(exam.questions.map((q) => q.section))],
     questionCount: exam.questions.length,
   };
@@ -66,9 +79,8 @@ function summaryOf(exam: {
 
 /**
  * POST /api/attempts
- *
- * Starts (or resumes) an attempt. The server sets startedAt and expiresAt, so
- * the deadline cannot be influenced by the client.
+ * Starts (or resumes) an attempt. Stores an immutable exam snapshot so later edits
+ * do not rewrite active/historical attempt questions or answer keys.
  */
 attemptRouter.post(
   '/',
@@ -84,17 +96,9 @@ attemptRouter.post(
       .trim();
 
     const searchKeys = Array.from(
-      new Set(
-        [
-          rawKey,
-          cleanKey,
-          body.code?.trim(),
-          body.title?.trim(),
-        ].filter(Boolean) as string[]
-      )
+      new Set([rawKey, cleanKey, body.code?.trim(), body.title?.trim()].filter(Boolean) as string[])
     );
 
-    // Reject attempt immediately if the exam has been deleted by an administrator
     const isDeleted = await DeletedExam.exists({
       $or: [
         { examId: { $in: searchKeys } },
@@ -110,51 +114,49 @@ attemptRouter.post(
       );
     }
 
-    // Tier 1: Exact match by ObjectId (highest priority)
-    let exam: (typeof Exam extends { new (...args: any[]): infer U } ? U : any) | null = null;
+    let exam: any = null;
     for (const key of searchKeys) {
       if (mongoose.isValidObjectId(key)) {
-        exam = await Exam.findOne({ _id: new mongoose.Types.ObjectId(key), published: true }).exec();
+        exam = await Exam.findOne({
+          _id: new mongoose.Types.ObjectId(key),
+          published: true,
+          archived: { $ne: true },
+        }).exec();
         if (exam) break;
       }
     }
 
-    // Tier 2: Exact match by code (case-insensitive)
     if (!exam) {
       for (const key of searchKeys) {
         const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         exam = await Exam.findOne({
           published: true,
+          archived: { $ne: true },
           code: new RegExp(`^${escaped}$`, 'i'),
         }).exec();
         if (exam) break;
       }
     }
 
-    // Tier 3: Exact match by full title (case-insensitive)
     if (!exam) {
       for (const key of searchKeys) {
         const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         exam = await Exam.findOne({
           published: true,
+          archived: { $ne: true },
           title: new RegExp(`^${escaped}$`, 'i'),
         }).exec();
         if (exam) break;
       }
     }
 
-    // Tier 4: Fallback substring match only if no exact match was found, avoiding generic tokens
     const genericTokens = new Set(['test', 'exam', 'practice', 'mock', 'set', 'quiz', 'series']);
     if (!exam && cleanKey.length >= 3 && !genericTokens.has(cleanKey.toLowerCase())) {
       const escaped = cleanKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const modeFilter = body.mode ? { mode: body.mode } : {};
       exam = await Exam.findOne({
         published: true,
-        ...modeFilter,
-        $or: [
-          { code: new RegExp(escaped, 'i') },
-          { title: new RegExp(escaped, 'i') },
-        ],
+        archived: { $ne: true },
+        $or: [{ code: new RegExp(escaped, 'i') }, { title: new RegExp(escaped, 'i') }],
       })
         .sort({ createdAt: -1 })
         .exec();
@@ -167,34 +169,30 @@ attemptRouter.post(
         'This examination is no longer available in the student portal or has been removed by the administrator.'
       );
     }
-    if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
     if (!exam.questions || exam.questions.length === 0) {
       throw new HttpError(409, 'empty_exam', 'This exam has no questions yet.');
     }
 
-    // Resume rather than restart, so a refresh mid-exam does not reset progress.
-    // Scoped to the requested mode so a live practice session is never resumed
-    // as a timed exam (and vice versa).
     const existing = await findLiveAttempt(studentId, exam.id, body.mode);
 
     if (existing) {
       const attempt = await expireIfOverdue(existing);
       if (attempt.status === 'in_progress') {
+        const snap = (attempt as any).examSnapshot;
+        const snapshotQuestions = (snap?.questions ?? exam.questions) as QuestionLike[];
         const result: StartAttemptResult = {
           attemptId: String(attempt._id),
-          // The original mode is preserved on resume, so a student cannot switch
-          // an in-flight exam attempt to practice mode to unlock hints.
-          exam: summaryOf(exam),
-          questions: toPublicQuestions(exam.questions, attempt.mode as 'exam' | 'practice'),
+          exam: summaryOf(snap ? { ...snap, _id: exam._id } : exam),
+          questions: toPublicQuestions(snapshotQuestions, attempt.mode as 'exam' | 'practice'),
           clock: buildClock(attempt),
           state: {
             currentIndex: attempt.state?.currentIndex ?? 0,
             selectedOptions: readSelected(attempt),
             markedForReview: readMarked(attempt),
             visitedQuestions: attempt.state?.visitedQuestions
-              ? (typeof attempt.state.visitedQuestions.get === 'function'
-                  ? Object.fromEntries(attempt.state.visitedQuestions)
-                  : { ...(attempt.state.visitedQuestions as object) })
+              ? typeof attempt.state.visitedQuestions.get === 'function'
+                ? Object.fromEntries(attempt.state.visitedQuestions)
+                : { ...(attempt.state.visitedQuestions as object) }
               : {},
           },
         };
@@ -205,10 +203,29 @@ attemptRouter.post(
 
     const startedAt = new Date();
     const expiresAt = new Date(startedAt.getTime() + exam.durationMinutes * 60 * 1000);
+    const examPlain = exam.toObject();
+    const examSnapshot = {
+      id: String(exam._id),
+      code: examPlain.code,
+      title: examPlain.title,
+      description: examPlain.description,
+      category: examPlain.category,
+      durationMinutes: examPlain.durationMinutes,
+      totalMarks: examPlain.totalMarks,
+      negativeMarking: examPlain.negativeMarking,
+      difficulty: examPlain.difficulty,
+      instructions: examPlain.instructions ?? [],
+      isPractice: Boolean(examPlain.isPractice || examPlain.negativeMarking === 0),
+      showExplanationsAfterSubmit: examPlain.showExplanationsAfterSubmit !== false,
+      version: examPlain.version ?? 1,
+      questions: examPlain.questions,
+    };
 
     const attempt = await Attempt.create({
       studentId,
       examId: exam._id,
+      examVersion: examPlain.version ?? 1,
+      examSnapshot,
       mode: body.mode,
       status: 'in_progress',
       startedAt,
@@ -231,12 +248,7 @@ attemptRouter.post(
   })
 );
 
-/**
- * GET /api/attempts/:id/questions
- *
- * Returns PublicQuestion[] — `toPublicQuestions` strips correctOption and
- * explanation, and only includes a hint in practice mode.
- */
+/** GET /api/attempts/:id/questions */
 attemptRouter.get(
   '/:id/questions',
   requireAuth,
@@ -248,17 +260,22 @@ attemptRouter.get(
       throw new HttpError(409, 'attempt_closed', 'This attempt is already submitted.');
     }
 
-    const exam = await Exam.findById(attempt.examId).exec();
-    if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
+    const snap = (attempt as any).examSnapshot;
+    let questions = snap?.questions as QuestionLike[] | undefined;
+    if (!questions) {
+      const exam = await Exam.findById(attempt.examId).exec();
+      if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
+      questions = exam.questions as unknown as QuestionLike[];
+    }
 
     res.json({
-      questions: toPublicQuestions(exam.questions ?? [], attempt.mode as 'exam' | 'practice'),
+      questions: toPublicQuestions(questions ?? [], attempt.mode as 'exam' | 'practice'),
       clock: buildClock(attempt),
     });
   })
 );
 
-/** PATCH /api/attempts/:id/state — autosave, called roughly every 10 seconds. */
+/** PATCH /api/attempts/:id/state — autosave */
 attemptRouter.patch(
   '/:id/state',
   requireAuth,
@@ -271,7 +288,6 @@ attemptRouter.patch(
       throw new HttpError(409, 'attempt_closed', 'This attempt is already submitted.');
     }
 
-    // Update attempt state; replacing maps allows students to clear options cleanly.
     if (patch.currentIndex !== undefined) attempt.state.currentIndex = patch.currentIndex;
     if (patch.selectedOptions !== undefined) {
       attempt.state.selectedOptions = new Map(Object.entries(patch.selectedOptions));
@@ -289,12 +305,7 @@ attemptRouter.patch(
   })
 );
 
-/**
- * POST /api/attempts/:id/heartbeat
- *
- * The client re-syncs its countdown against the server clock. This is what
- * makes the timer tamper-resistant and tab-close-proof.
- */
+/** POST /api/attempts/:id/heartbeat */
 attemptRouter.post(
   '/:id/heartbeat',
   requireAuth,
@@ -307,49 +318,64 @@ attemptRouter.post(
 
 /**
  * POST /api/attempts/:id/submit
- *
- * The only endpoint that ever returns the answer key. Grading happens here on
- * the server; the browser's own score computation is ignored entirely.
+ * Idempotent when the same `Idempotency-Key` header or `idempotencyKey` body field is provided.
+ * Grades exclusively against the server-stored snapshot/answer key.
  */
 attemptRouter.post(
   '/:id/submit',
   requireAuth,
   asyncHandler(async (req, res) => {
     const { id } = idParam.parse(req.params);
-    let attempt = await loadOwnedAttempt(req.user!.id, id);
+    const headerKey =
+      typeof req.headers['idempotency-key'] === 'string'
+        ? req.headers['idempotency-key'].trim()
+        : typeof req.headers['x-idempotency-key'] === 'string'
+        ? req.headers['x-idempotency-key'].trim()
+        : undefined;
 
-    if (attempt.status === 'submitted') {
+    const parsedBody =
+      req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0
+        ? stateSchema.parse(req.body)
+        : {};
+    const idempotencyKey = (headerKey || parsedBody.idempotencyKey || '').slice(0, 128) || null;
+
+    const attempt = await loadOwnedAttempt(req.user!.id, id);
+
+    if (attempt.status !== 'in_progress') {
+      const existingKey = (attempt as any).idempotencyKey as string | null | undefined;
+      const cachedResult = (attempt as any).cachedResult as GradeResult | null | undefined;
+      if (idempotencyKey && existingKey && idempotencyKey === existingKey && cachedResult) {
+        res.json({ result: cachedResult, idempotent: true });
+        return;
+      }
       throw new HttpError(409, 'already_submitted', 'This attempt was already submitted.');
     }
 
-    // Save any state passed directly in the submit payload before grading
-    if (req.body && typeof req.body === 'object') {
-      const parsed = stateSchema.partial().safeParse(req.body);
-      if (parsed.success && parsed.data) {
-        const patch = parsed.data;
-        if (patch.currentIndex !== undefined) attempt.state.currentIndex = patch.currentIndex;
-        if (patch.selectedOptions !== undefined) {
-          attempt.state.selectedOptions = new Map(Object.entries(patch.selectedOptions));
-        }
-        if (patch.markedForReview !== undefined) {
-          attempt.state.markedForReview = new Map(Object.entries(patch.markedForReview));
-        }
-        if (patch.visitedQuestions !== undefined) {
-          attempt.state.visitedQuestions = new Map(Object.entries(patch.visitedQuestions));
-        }
-      }
+    if (parsedBody.currentIndex !== undefined) attempt.state.currentIndex = parsedBody.currentIndex;
+    if (parsedBody.selectedOptions !== undefined) {
+      attempt.state.selectedOptions = new Map(Object.entries(parsedBody.selectedOptions));
+    }
+    if (parsedBody.markedForReview !== undefined) {
+      attempt.state.markedForReview = new Map(Object.entries(parsedBody.markedForReview));
+    }
+    if (parsedBody.visitedQuestions !== undefined) {
+      attempt.state.visitedQuestions = new Map(Object.entries(parsedBody.visitedQuestions));
     }
 
-    // A late submit is graded but marked expired, so the deadline is real.
     const expired = new Date(attempt.expiresAt).getTime() <= Date.now();
     attempt.status = expired ? 'expired' : 'submitted';
     attempt.submittedAt = new Date();
-    await attempt.save();
+    const timeTakenSeconds = Math.max(
+      0,
+      Math.round((attempt.submittedAt.getTime() - new Date(attempt.startedAt).getTime()) / 1000)
+    );
 
-    const exam = await Exam.findById(attempt.examId).exec();
-    if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
+    const snapshot = (attempt as any).examSnapshot;
+    const examSource = snapshot ?? (await Exam.findById(attempt.examId).exec());
+    if (!examSource) throw new HttpError(404, 'not_found', 'Exam not found.');
 
-    const result = gradeAttempt(attempt, exam, exam.questions ?? []);
+    const questions = (examSource.questions ?? []) as QuestionLike[];
+    const result = gradeAttempt(attempt, examSource, questions, timeTakenSeconds);
 
     attempt.score = result.totalScore;
     attempt.maxScore = result.maxScore;
@@ -358,10 +384,11 @@ attemptRouter.post(
     attempt.incorrectCount = result.incorrectCount;
     attempt.unattemptedCount = result.unattemptedCount;
     attempt.markedCount = result.markedCount;
-    (attempt as any).timeTakenSeconds = Math.max(
-      0,
-      Math.round((attempt.submittedAt.getTime() - new Date(attempt.startedAt).getTime()) / 1000)
-    );
+    (attempt as any).timeTakenSeconds = timeTakenSeconds;
+    if (idempotencyKey) {
+      (attempt as any).idempotencyKey = idempotencyKey;
+    }
+    (attempt as any).cachedResult = result;
     await attempt.save();
 
     res.json({ result });
@@ -383,10 +410,6 @@ attemptRouter.get(
       .lean()
       .exec();
 
-    // Deliberately not using .populate(): combined with .lean() it replaces
-    // examId with a nested document, which then stringifies to "[object Object]"
-    // and loses the id the client needs. A second query is clearer and keeps
-    // examId a clean value.
     const examIds = [...new Set(attempts.map((a) => a.examId))];
     const exams = await Exam.find({ _id: { $in: examIds } })
       .select('title code')
@@ -402,6 +425,37 @@ attemptRouter.get(
   })
 );
 
+/** GET /api/attempts/:id/review — allows owning student to review a closed attempt from history */
+attemptRouter.get(
+  '/:id/review',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    const attempt = await loadOwnedAttempt(req.user!.id, id);
+    if (attempt.status === 'in_progress') {
+      throw new HttpError(409, 'attempt_in_progress', 'Finish submitting the attempt before reviewing.');
+    }
+
+    const cached = (attempt as any).cachedResult as GradeResult | null | undefined;
+    if (cached) {
+      res.json({ result: cached });
+      return;
+    }
+
+    const snapshot = (attempt as any).examSnapshot;
+    const examSource = snapshot ?? (await Exam.findById(attempt.examId).exec());
+    if (!examSource) throw new HttpError(404, 'not_found', 'Exam not found.');
+
+    const result = gradeAttempt(
+      attempt,
+      examSource,
+      (examSource.questions ?? []) as QuestionLike[],
+      (attempt as any).timeTakenSeconds ?? 0
+    );
+    res.json({ result });
+  })
+);
+
 /** DELETE /api/attempts/:id — student dismissing an attempt from their personal view */
 attemptRouter.delete(
   '/:id',
@@ -409,6 +463,10 @@ attemptRouter.delete(
   asyncHandler(async (req, res) => {
     const student = req.user!;
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) {
+      res.json({ ok: true, deleted: false, preservedForAdmin: true });
+      return;
+    }
     const attempt = await Attempt.findOneAndUpdate(
       { _id: id, studentId: student.id },
       { $set: { clearedByStudent: true, clearedAtStudent: new Date() } }
@@ -431,7 +489,6 @@ attemptRouter.delete(
   })
 );
 
-/** Loads an attempt and asserts ownership, so one student cannot read another's. */
 async function loadOwnedAttempt(studentId: string, attemptId: string): Promise<AttemptDoc> {
   if (!mongoose.isValidObjectId(attemptId)) {
     throw new HttpError(404, 'not_found', 'Attempt not found.');

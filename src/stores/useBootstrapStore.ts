@@ -39,7 +39,7 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
       // Purge any stale client-side submission deletion tombstones from previous tests
       if (typeof window !== 'undefined') {
         try {
-          localStorage.removeItem('dristix_deleted_submissions');
+          localStorage.removeItem('insight_deleted_submissions');
         } catch {}
       }
 
@@ -57,8 +57,8 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
 
       const wasAdmin =
         (typeof window !== 'undefined' &&
-          (sessionStorage.getItem('dristix_admin_auth') === 'true' ||
-            localStorage.getItem('dristix_admin_auth') === 'true')) ||
+          (sessionStorage.getItem('insight_admin_auth') === 'true' ||
+            localStorage.getItem('insight_admin_auth') === 'true')) ||
         (user && (user as any).role === 'ADMIN');
 
       const storedStudent = !wasAdmin ? getStoredSessionUser() : null;
@@ -70,9 +70,9 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
       if (user && (user as any).role === 'ADMIN') {
         useAuthStore.getState().setSession(null);
         useAuthStore.setState({ isAdminAuthenticated: true });
-        sessionStorage.setItem('dristix_admin_auth', 'true');
+        sessionStorage.setItem('insight_admin_auth', 'true');
         if (typeof window !== 'undefined') {
-          localStorage.setItem('dristix_admin_auth', 'true');
+          localStorage.setItem('insight_admin_auth', 'true');
         }
         void useAuthStore.getState().syncSubmissions();
         void useAuthStore.getState().fetchStudents();
@@ -81,9 +81,9 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
         // Opens the student portal directly on the first page (Mock Examinations catalog).
         useAuthStore.getState().setSession(activeStudent as any);
         useAuthStore.setState({ isAdminAuthenticated: false });
-        sessionStorage.removeItem('dristix_admin_auth');
+        sessionStorage.removeItem('insight_admin_auth');
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('dristix_admin_auth');
+          localStorage.removeItem('insight_admin_auth');
         }
         void useAuthStore.getState().syncSubmissions();
         try {
@@ -95,18 +95,18 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
         // Even if server session restore timed out or failed, preserve admin authentication!
         useAuthStore.getState().setSession(null);
         useAuthStore.setState({ isAdminAuthenticated: true });
-        sessionStorage.setItem('dristix_admin_auth', 'true');
+        sessionStorage.setItem('insight_admin_auth', 'true');
         if (typeof window !== 'undefined') {
-          localStorage.setItem('dristix_admin_auth', 'true');
+          localStorage.setItem('insight_admin_auth', 'true');
         }
         void useAuthStore.getState().syncSubmissions();
         void useAuthStore.getState().fetchStudents();
       } else {
         useAuthStore.getState().setSession(null);
         useAuthStore.setState({ isAdminAuthenticated: false });
-        sessionStorage.removeItem('dristix_admin_auth');
+        sessionStorage.removeItem('insight_admin_auth');
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('dristix_admin_auth');
+          localStorage.removeItem('insight_admin_auth');
         }
       }
 
@@ -118,7 +118,7 @@ export const useBootstrapStore = create<BootstrapState>((set) => ({
         error:
           err instanceof Error
             ? err.message
-            : 'Could not reach the DristiX server. Check that the backend is running.',
+            : 'Could not reach the Insight server. Check that the backend is running.',
       });
     }
   },

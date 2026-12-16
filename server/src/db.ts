@@ -46,11 +46,27 @@ export async function connectDb(): Promise<void> {
     retryReads: true,
   });
 
-  const { User } = await import('./models/User.js');
-  const { Exam } = await import('./models/Exam.js');
-  const { Attempt } = await import('./models/Attempt.js');
+  const {
+    User,
+    Exam,
+    Attempt,
+    RefreshToken,
+    EmailVerification,
+    PasswordReset,
+    ProfileChangeAudit,
+    AdminAuditLog,
+  } = await import('./models/index.js');
 
-  await Promise.all([User.init(), Exam.init(), Attempt.init()]);
+  await Promise.all([
+    User.init(),
+    Exam.init(),
+    Attempt.init(),
+    RefreshToken.init(),
+    EmailVerification.init(),
+    PasswordReset.init(),
+    ProfileChangeAudit.init(),
+    AdminAuditLog.init(),
+  ]);
 
   console.log(`  mongodb  ${env.MONGODB_DB} connected (${mongoose.connection.host})`);
 }

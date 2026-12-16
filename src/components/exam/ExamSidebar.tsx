@@ -61,11 +61,11 @@ export const ExamSidebar: React.FC = () => {
       );
     };
 
-    window.addEventListener('dristix-announce-time', handleAnnounceTime);
-    window.addEventListener('dristix-announce-palette', handleAnnouncePalette);
+    window.addEventListener('insight-announce-time', handleAnnounceTime);
+    window.addEventListener('insight-announce-palette', handleAnnouncePalette);
     return () => {
-      window.removeEventListener('dristix-announce-time', handleAnnounceTime);
-      window.removeEventListener('dristix-announce-palette', handleAnnouncePalette);
+      window.removeEventListener('insight-announce-time', handleAnnounceTime);
+      window.removeEventListener('insight-announce-palette', handleAnnouncePalette);
     };
   }, [timeRemaining, formattedTime, questions.length, answeredCount, markedCount, notAnswered, notVisited, currentIndex]);
 
@@ -100,7 +100,7 @@ export const ExamSidebar: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent('dristix-announce-time'))}
+          onClick={() => window.dispatchEvent(new CustomEvent('insight-announce-time'))}
           title="Click or press T to hear time remaining"
           aria-label={`Time remaining: ${formattedTime}. Click to hear.`}
           className={`w-full text-center font-mono font-black text-3xl xl:text-4xl tracking-widest leading-tight py-2 rounded-xl transition hover:opacity-80 focus:outline-none focus-visible:ring-4 focus-visible:ring-theme-focus-ring ${
@@ -129,7 +129,7 @@ export const ExamSidebar: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              window.dispatchEvent(new CustomEvent('dristix-announce-palette'));
+              window.dispatchEvent(new CustomEvent('insight-announce-palette'));
               setPaletteOpen(true);
             }}
             aria-label="Open full question palette (Shortcut: Q)"

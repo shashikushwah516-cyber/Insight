@@ -99,7 +99,7 @@ export const SubmitConfirmModal: React.FC = () => {
     if (isToggleVoice) {
       e.preventDefault();
       e.stopPropagation();
-      window.dispatchEvent(new CustomEvent('dristix-toggle-voice'));
+      window.dispatchEvent(new CustomEvent('insight-toggle-voice'));
       return;
     }
 

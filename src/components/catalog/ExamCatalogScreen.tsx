@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useExamStore } from '../../store/useExamStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { useAnnouncerStore } from '../../store/useAnnouncerStore';
 import { useNotificationStore } from '../../store/useNotificationStore';
 import { soundEffects } from '../../utils/soundEffects';
@@ -33,8 +34,21 @@ export const ExamCatalogScreen: React.FC = () => {
   const { announce, stopSpeech } = useAnnouncerStore();
 
   const [selectedCategory, setSelectedCategory] = useState<ExamCategory>('All');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<'All' | 'Easy' | 'Moderate' | 'Challenging'>('All');
+  const [selectedDuration, setSelectedDuration] = useState<'All' | 'short' | 'medium' | 'long'>('All');
+  const [selectedCompletion, setSelectedCompletion] = useState<'All' | 'completed' | 'unattempted'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+
+  const submissions = useAuthStore((s) => s.submissions);
+  const completedExamKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const sub of submissions) {
+      if (sub.examId) set.add(sub.examId);
+      if (sub.examCode) set.add(sub.examCode.toUpperCase());
+    }
+    return set;
+  }, [submissions]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
@@ -42,34 +56,53 @@ export const ExamCatalogScreen: React.FC = () => {
   // Current active list based on selected portal tab
   const activeExamsList = portalTab === 'exams' ? availableExams : availablePracticeDrills;
 
-  // Filter exams based on category and search query
+  // Filter exams based on category, difficulty, duration, completion status, and search query
   const filteredExams = useMemo(() => {
     if (activeExamsList.length === 0) return [];
 
     const q = searchQuery.trim().toLowerCase();
     const selCat = (selectedCategory || 'All').trim().toLowerCase();
 
-    let matches = activeExamsList.filter((exam) => {
+    return activeExamsList.filter((exam) => {
       const examCat = (exam.category || '').trim().toLowerCase();
       const matchesCategory =
         selCat === 'all' || examCat === selCat || exam.category === selectedCategory;
+      const matchesDifficulty =
+        selectedDifficulty === 'All' || exam.difficulty === selectedDifficulty;
+      const matchesDuration =
+        selectedDuration === 'All' ||
+        (selectedDuration === 'short' && exam.durationMinutes <= 30) ||
+        (selectedDuration === 'medium' && exam.durationMinutes > 30 && exam.durationMinutes <= 45) ||
+        (selectedDuration === 'long' && exam.durationMinutes > 45);
+      const isCompleted =
+        completedExamKeys.has(exam.id) || completedExamKeys.has(exam.code.toUpperCase());
+      const matchesCompletion =
+        selectedCompletion === 'All' ||
+        (selectedCompletion === 'completed' && isCompleted) ||
+        (selectedCompletion === 'unattempted' && !isCompleted);
       const matchesSearch =
         q === '' ||
         (exam.title && exam.title.toLowerCase().includes(q)) ||
         (exam.code && exam.code.toLowerCase().includes(q)) ||
         (exam.description && exam.description.toLowerCase().includes(q)) ||
         (exam.category && exam.category.toLowerCase().includes(q));
-      return matchesCategory && matchesSearch;
+      return (
+        matchesCategory &&
+        matchesDifficulty &&
+        matchesDuration &&
+        matchesCompletion &&
+        matchesSearch
+      );
     });
-
-    // Resilient Fallback: If category filter yields 0 matches in this tab, but exams exist and no search query was entered,
-    // automatically fallback to all exams so mock tests never become unavailable after theme or preference changes
-    if (matches.length === 0 && q === '' && selCat !== 'all') {
-      matches = activeExamsList;
-    }
-
-    return matches;
-  }, [activeExamsList, selectedCategory, searchQuery]);
+  }, [
+    activeExamsList,
+    selectedCategory,
+    selectedDifficulty,
+    selectedDuration,
+    selectedCompletion,
+    completedExamKeys,
+    searchQuery,
+  ]);
 
   // Auto-heal: If selectedCategory has 0 matches in activeExamsList, fallback to 'All'
   useEffect(() => {
@@ -324,8 +357,8 @@ export const ExamCatalogScreen: React.FC = () => {
         handleCategoryChange(customEvt.detail.category);
       }
     };
-    window.addEventListener('dristix-filter-category', handleCategoryFilterEvent);
-    return () => window.removeEventListener('dristix-filter-category', handleCategoryFilterEvent);
+    window.addEventListener('insight-filter-category', handleCategoryFilterEvent);
+    return () => window.removeEventListener('insight-filter-category', handleCategoryFilterEvent);
   }, [portalTab, activeExamsList]);
 
   return (
@@ -526,6 +559,62 @@ export const ExamCatalogScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* 2.5 Difficulty, Duration & Status Filters */}
+          <div className="p-3.5 rounded-2xl bg-theme-surface border-2 border-theme-border shadow-sm space-y-2.5">
+            <h2 className="text-xs font-black tracking-wider uppercase text-theme-text-secondary pb-1 border-b border-theme-border">
+              Refine Tests
+            </h2>
+            <div className="space-y-2">
+              <div>
+                <label htmlFor="filter-difficulty" className="block text-[11px] font-bold text-theme-text-secondary mb-1">
+                  Difficulty
+                </label>
+                <select
+                  id="filter-difficulty"
+                  value={selectedDifficulty}
+                  onChange={(e) => setSelectedDifficulty(e.target.value as any)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-theme-border bg-theme-bg text-xs font-semibold text-theme-text"
+                >
+                  <option value="All">All Difficulties</option>
+                  <option value="Easy">Easy</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Challenging">Challenging</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filter-duration" className="block text-[11px] font-bold text-theme-text-secondary mb-1">
+                  Duration
+                </label>
+                <select
+                  id="filter-duration"
+                  value={selectedDuration}
+                  onChange={(e) => setSelectedDuration(e.target.value as any)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-theme-border bg-theme-bg text-xs font-semibold text-theme-text"
+                >
+                  <option value="All">Any Duration</option>
+                  <option value="short">Up to 30 mins</option>
+                  <option value="medium">31–45 mins</option>
+                  <option value="long">Over 45 mins</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filter-completion" className="block text-[11px] font-bold text-theme-text-secondary mb-1">
+                  Attempt Status
+                </label>
+                <select
+                  id="filter-completion"
+                  value={selectedCompletion}
+                  onChange={(e) => setSelectedCompletion(e.target.value as any)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-theme-border bg-theme-bg text-xs font-semibold text-theme-text"
+                >
+                  <option value="All">All Tests</option>
+                  <option value="unattempted">Not Attempted</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
           {/* 3. Audio Guide & Accessibility Helper Card */}
           <div className="p-3 rounded-2xl bg-theme-surface border-2 border-theme-border shadow-sm space-y-2">
             <button
@@ -622,7 +711,7 @@ export const ExamCatalogScreen: React.FC = () => {
               <input
                 ref={searchInputRef}
                 id="exam-search-input"
-                name="dristix-exam-catalog-search"
+                name="insight-exam-catalog-search"
                 type="text"
                 role="searchbox"
                 autoComplete="off"
@@ -763,7 +852,7 @@ export const ExamCatalogScreen: React.FC = () => {
                       {catalogError}
                     </p>
                     <p className="text-sm text-theme-text-secondary mb-4 max-w-lg mx-auto">
-                      The catalog lives on the DristiX server. Make sure the backend is running
+                      The catalog lives on the Insight server. Make sure the backend is running
                       (<code className="font-mono">cd server &amp;&amp; npm run dev</code>), then try
                       again. If your session expired, sign out and back in.
                     </p>
@@ -792,11 +881,14 @@ export const ExamCatalogScreen: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setSelectedCategory('All');
+                        setSelectedDifficulty('All');
+                        setSelectedDuration('All');
+                        setSelectedCompletion('All');
                         setSearchQuery('');
                       }}
                       className="px-4 py-2 rounded-lg bg-theme-primary text-theme-primary-text font-bold text-sm focus:ring-4 focus:ring-theme-focus"
                     >
-                      Reset Filters (Show All Mock Tests)
+                      Reset Filters (Show All Tests)
                     </button>
                   </>
                 )}
@@ -848,7 +940,18 @@ export const ExamCatalogScreen: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                              completedExamKeys.has(exam.id) || completedExamKeys.has(exam.code.toUpperCase())
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                : 'bg-theme-bg text-theme-text-secondary border-theme-border'
+                            }`}
+                          >
+                            {completedExamKeys.has(exam.id) || completedExamKeys.has(exam.code.toUpperCase())
+                              ? 'Completed'
+                              : 'Not Attempted'}
+                          </span>
                           {isPractice && (
                             <span
                               className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-1"

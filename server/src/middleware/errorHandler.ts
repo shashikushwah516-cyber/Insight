@@ -68,7 +68,7 @@ export function errorHandler(
     errName === 'MongoTopologyClosedError' ||
     errName === 'MongoNotConnectedError'
   ) {
-    console.warn(`[dristix] MongoDB transient network glitch (${errName}): ${(err as Error).message}`);
+    console.warn(`[insight] MongoDB transient network glitch (${errName}): ${(err as Error).message}`);
     res.status(503).json({
       error: 'database_unavailable',
       message: 'Database is momentarily reconnecting. Please retry in a few seconds.',
@@ -87,7 +87,7 @@ export function errorHandler(
     (err as { code?: string })?.code === 'ECONNRESET';
 
   if (isNetworkGlitch) {
-    console.warn(`[dristix] Upstream AI service network timeout/reset: ${(err as Error)?.message || err}`);
+    console.warn(`[insight] Upstream AI service network timeout/reset: ${(err as Error)?.message || err}`);
     res.status(504).json({
       error: 'upstream_timeout',
       message: 'External AI service connection timed out or reset. Please retry in a moment.',
@@ -95,7 +95,7 @@ export function errorHandler(
     return;
   }
 
-  console.error('[dristix] unhandled error:', err);
+  console.error('[insight] unhandled error:', err);
   const status = typeof parseErr?.status === 'number' ? parseErr.status
     : typeof parseErr?.statusCode === 'number' ? parseErr.statusCode
     : 500;

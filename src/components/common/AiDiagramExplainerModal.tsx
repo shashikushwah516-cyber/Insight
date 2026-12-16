@@ -147,7 +147,7 @@ export const AiDiagramExplainerModal: React.FC<AiDiagramExplainerModalProps> = (
           }
         } catch (err: any) {
           if (!cancelled) {
-            console.error('[dristix] failed to fetch diagram explanation:', err);
+            console.error('[insight] failed to fetch diagram explanation:', err);
             setFetchError(err?.message || 'Could not connect to AI Vision Engine.');
             const isHi = isHindiPreferred();
             useAnnouncerStore
@@ -264,7 +264,7 @@ export const AiDiagramExplainerModal: React.FC<AiDiagramExplainerModalProps> = (
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-theme-text">Analyzing Visual Diagram Elements</h3>
                 <p className="text-xs text-theme-text/70 max-w-md">
-                  DristiX Multimodal AI is inspecting visual geometry, chart slices, coordinates, and spatial labels to construct your auditory scene description...
+                  Insight Multimodal AI is inspecting visual geometry, chart slices, coordinates, and spatial labels to construct your auditory scene description...
                 </p>
               </div>
             </div>
@@ -422,7 +422,7 @@ export const AiDiagramExplainerModal: React.FC<AiDiagramExplainerModalProps> = (
 
         {/* Footer */}
         <div className="p-4 bg-theme-bg border-t border-theme-border flex items-center justify-between text-xs text-theme-text/60">
-          <span>Powered by DristiX Multimodal AI & Speech Engine</span>
+          <span>Powered by Insight Multimodal AI & Speech Engine</span>
           <button
             type="button"
             onClick={() => {

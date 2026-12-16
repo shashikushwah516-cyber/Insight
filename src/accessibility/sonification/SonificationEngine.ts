@@ -268,7 +268,7 @@ export class SonificationEngine {
 
       return { frequency, pan };
     } catch (e) {
-      console.warn('[dristix:sonification] playPointTone failed:', e);
+      console.warn('[insight:sonification] playPointTone failed:', e);
       return { frequency, pan };
     }
   }

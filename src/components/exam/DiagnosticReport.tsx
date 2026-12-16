@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useExamStore } from '../../store/useExamStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { useAnnouncerStore } from '../../store/useAnnouncerStore';
 import { soundEffects } from '../../utils/soundEffects';
 import { MathEquation } from '../common/MathEquation';
@@ -38,6 +39,7 @@ export const DiagnosticReport: React.FC = () => {
   const [filterType, setFilterType] = useState<'all' | 'correct' | 'incorrect' | 'marked'>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Record<string, boolean>>({});
 
+  const currentStudent = useAuthStore((s) => s.currentStudent);
   const report = getDiagnosticReport();
 
   const negativeMarkingStr = String(currentExam?.negativeMarking || '');
@@ -109,6 +111,12 @@ export const DiagnosticReport: React.FC = () => {
             <p className="text-sm sm:text-base text-theme-text-secondary mt-1">
               Comprehensive performance diagnostic, section-wise analysis, and question breakdown.
             </p>
+            {currentStudent && (
+              <p className="text-xs sm:text-sm font-semibold text-theme-text mt-1.5">
+                Candidate: <span className="font-bold">{currentStudent.name}</span>{' '}
+                <span className="font-mono text-theme-text-secondary">({currentStudent.rollNumber})</span>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

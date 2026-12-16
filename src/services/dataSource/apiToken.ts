@@ -10,9 +10,8 @@
 import type { AuthResult, UserProfile } from '../../../shared/types';
 import { BASE_API_URL } from './apiUrl.js';
 
-const ACCESS_TOKEN_KEY = 'dristix_auth_access_token';
-const REFRESH_TOKEN_KEY = 'dristix_auth_refresh_token';
-const SESSION_USER_KEY = 'dristix_auth_user';
+const REFRESH_TOKEN_KEY = 'insight_auth_refresh_token';
+const SESSION_USER_KEY = 'insight_auth_user';
 
 let token: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
@@ -32,9 +31,11 @@ export function clearSessionTokens(): void {
   token = null;
   if (typeof window !== 'undefined') {
     try {
-      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      localStorage.removeItem('insight_auth_access_token');
       localStorage.removeItem(REFRESH_TOKEN_KEY);
       localStorage.removeItem(SESSION_USER_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+      sessionStorage.removeItem(SESSION_USER_KEY);
     } catch {
       /* ignore storage errors */
     }
@@ -53,18 +54,13 @@ export function notifySessionExpired(): void {
 }
 
 export function getStoredAccessToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return localStorage.getItem(ACCESS_TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return token;
 }
 
 export function getStoredRefreshToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return localStorage.getItem(REFRESH_TOKEN_KEY);
+    return sessionStorage.getItem(REFRESH_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -74,9 +70,9 @@ export function setStoredRefreshToken(refreshToken: string | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (refreshToken) {
-      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+      sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
     } else {
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     }
   } catch {
     /* ignore storage quota */
@@ -86,7 +82,7 @@ export function setStoredRefreshToken(refreshToken: string | null): void {
 export function getStoredSessionUser(): UserProfile | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(SESSION_USER_KEY);
+    const raw = sessionStorage.getItem(SESSION_USER_KEY);
     return raw ? (JSON.parse(raw) as UserProfile) : null;
   } catch {
     return null;
@@ -97,9 +93,9 @@ export function setStoredSessionUser(user: UserProfile | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (user) {
-      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem(SESSION_USER_KEY);
+      sessionStorage.removeItem(SESSION_USER_KEY);
     }
   } catch {
     /* ignore storage quota */
@@ -107,29 +103,12 @@ export function setStoredSessionUser(user: UserProfile | null): void {
 }
 
 export function getAccessToken(): string | null {
-  if (token) return token;
-  const stored = getStoredAccessToken();
-  if (stored) {
-    token = stored;
-    return stored;
-  }
-  return null;
+  return token;
 }
 
-/** Set by the data source after login/refresh. */
+/** Set by the data source after login/refresh (held strictly in memory). */
 export function setAccessToken(next: string | null): void {
   token = next;
-  if (typeof window !== 'undefined') {
-    try {
-      if (next) {
-        localStorage.setItem(ACCESS_TOKEN_KEY, next);
-      } else {
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-      }
-    } catch {
-      /* ignore storage quota */
-    }
-  }
 }
 
 /**

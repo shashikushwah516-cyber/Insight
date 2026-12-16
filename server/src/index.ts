@@ -39,13 +39,13 @@ const app = express();
 // rejection that slips past a route/middleware wrapper would otherwise take
 // the process down and every later request would fail with ECONNREFUSED.
 process.on('unhandledRejection', (reason) => {
-  console.error('[dristix] unhandled promise rejection (server kept alive):', reason);
+  console.error('[insight] unhandled promise rejection (server kept alive):', reason);
 });
 
 process.on('uncaughtException', (err) => {
   // Logged rather than fatal: by the time this fires the request that caused
   // it has already been answered or abandoned, and Express keeps serving.
-  console.error('[dristix] uncaught exception (server kept alive):', err);
+  console.error('[insight] uncaught exception (server kept alive):', err);
 });
 
 // ── Security headers ────────────────────────────────────────────────
@@ -95,11 +95,25 @@ app.use(
 // cannot pin memory.
 app.use(express.json({ limit: '8mb' }));
 app.use(cookieParser());
+
+// CSRF defense-in-depth for cookie-authenticated endpoints: reject state-changing
+// requests bearing a disallowed Origin header.
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+    const origin = req.headers.origin;
+    if (origin && !isOriginAllowed(origin)) {
+      res.status(403).json({ error: 'csrf_origin_denied', message: 'Origin is not permitted.' });
+      return;
+    }
+  }
+  next();
+});
+
 app.use('/api', apiLimiter);
 
 // ── Routes ──────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'dristix-api', env: env.NODE_ENV });
+  res.json({ ok: true, service: 'insight-api', env: env.NODE_ENV });
 });
 
 app.use('/api/auth', authRouter);
@@ -120,7 +134,7 @@ if (env.SERVE_STATIC) {
     path.resolve(here, '../dist'),
   ];
   const dist = candidatePaths.find((p) => fs.existsSync(path.join(p, 'index.html'))) || candidatePaths[0];
-  console.log(`[dristix] Serving static client build from: ${dist}`);
+  console.log(`[insight] Serving static client build from: ${dist}`);
   app.use(express.static(dist));
   app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(path.join(dist, 'index.html'));
@@ -147,71 +161,54 @@ async function start(): Promise<void> {
         }).exec();
 
         if (existingAdmin) {
-          console.log(`  [dristix-auth] Administrator account verified in MongoDB: ${envAdminUsername}`);
+          console.log(`  [insight-auth] Administrator account verified in MongoDB: ${envAdminUsername}`);
         } else {
           const adminHash = await hashPassword(envAdminPassword);
           await User.create({
-            name: 'DristiX Administrator',
+            name: 'Insight Administrator',
             rollNumber: 'ADMIN-001',
-            email: 'admin@dristix.edu',
+            email: 'admin@insight.edu',
             username: envAdminUsername,
             passwordHash: adminHash,
             role: 'ADMIN',
             emailVerified: true,
           });
-          console.log(`  [dristix-auth] Initial administrator account created from environment: ${envAdminUsername}`);
+          console.log(`  [insight-auth] Initial administrator account created from environment: ${envAdminUsername}`);
         }
       } else {
         const adminCount = await User.countDocuments({ role: 'ADMIN' }).exec();
         if (adminCount > 0) {
-          console.log(`  [dristix-auth] Administrator authentication verified with ${adminCount} admin account(s) in MongoDB.`);
+          console.log(`  [insight-auth] Administrator authentication verified with ${adminCount} admin account(s) in MongoDB.`);
         } else {
-          console.log('  [dristix-auth] Note: No administrator accounts in MongoDB. Set ADMIN_USERNAME and ADMIN_PASSWORD in environment to bootstrap.');
+          console.log('  [insight-auth] Note: No administrator accounts in MongoDB. Set ADMIN_USERNAME and ADMIN_PASSWORD in environment to bootstrap.');
         }
       }
-
-      // Verify developer candidate account in MongoDB (Sujal Sahu / sujalsahu196@gmail.com)
-      const devStudentEmail = 'sujalsahu196@gmail.com';
-      const devStudentPass = '87654321';
-      const studentHash = await hashPassword(devStudentPass);
-      await User.findOneAndUpdate(
-        { email: devStudentEmail.toLowerCase() },
-        {
-          $set: {
-            name: 'Sujal Sahu',
-            email: devStudentEmail.toLowerCase(),
-            rollNumber: 'DX-2026-001',
-            passwordHash: studentHash,
-            accessibilityPreference: 'Screen Reader',
-            emailVerified: true,
-            isGoogleAuthenticated: true,
-            role: 'STUDENT',
-          },
-        },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      ).exec();
-      console.log(`  [dristix-auth] Developer candidate account verified in MongoDB: ${devStudentEmail}`);
 
       // Ensure full exam catalog (both timed mock tests and practice drills) is seeded in MongoDB
       try {
         const { Exam } = await import('./models/index.js');
         const { CATALOG_SEED } = await import('./catalogSeed.js');
-        const examCount = await Exam.countDocuments().exec();
-        if (examCount < CATALOG_SEED.length) {
-          for (const examData of CATALOG_SEED) {
+        const existingCodes = new Set(
+          (await Exam.find({}, { code: 1 }).lean().exec()).map((e) => e.code)
+        );
+        const missing = CATALOG_SEED.filter((examData) => !existingCodes.has(examData.code));
+        if (missing.length > 0) {
+          for (const examData of missing) {
             await Exam.findOneAndUpdate(
               { code: examData.code },
-              { $set: { ...examData, published: true } },
+              { $setOnInsert: { ...examData, published: true } },
               { upsert: true, new: true, setDefaultsOnInsert: true }
             ).exec();
           }
-          console.log(`  [dristix-catalog] Verified and synchronized ${CATALOG_SEED.length} mock tests and practice drills in MongoDB.`);
+          console.log(`  [insight-catalog] Seeded ${missing.length} missing catalog exams (total seed: ${CATALOG_SEED.length}).`);
+        } else {
+          console.log(`  [insight-catalog] Catalog verified (${existingCodes.size} exams present in MongoDB).`);
         }
       } catch (seedErr) {
-        console.warn('[dristix-catalog] Auto-seed check warning:', seedErr);
+        console.warn('[insight-catalog] Auto-seed check warning:', seedErr);
       }
     } catch (syncErr) {
-      console.warn('[dristix-auth] Could not check accounts on startup:', syncErr);
+      console.warn('[insight-auth] Could not check accounts on startup:', syncErr);
     }
   } catch (err) {
     console.error('\n❌ Could not connect to MongoDB.');
@@ -221,7 +218,7 @@ async function start(): Promise<void> {
   }
 
   const server = app.listen(env.PORT, () => {
-    console.log(`\n  DristiX API listening on http://localhost:${env.PORT}`);
+    console.log(`\n  Insight API listening on http://localhost:${env.PORT}`);
     console.log(`  mode: ${env.NODE_ENV}`);
     console.log(
       `  AI providers: gemini=${Boolean(env.GEMINI_API_KEY)} groq=${Boolean(env.GROQ_API_KEY)}`
@@ -235,7 +232,7 @@ async function start(): Promise<void> {
     if (err.code === 'EADDRINUSE') {
       console.error(
         `\n❌ Port ${env.PORT} is already in use.\n` +
-        `   Another DristiX server is probably still running. Stop it, or set PORT in server/.env.\n`
+        `   Another Insight server is probably still running. Stop it, or set PORT in server/.env.\n`
       );
     } else {
       console.error(`\n❌ Server error: ${err.message}\n`);

@@ -30,7 +30,7 @@ export class AppErrorBoundary extends React.Component<
     // Surface async failures too - these never reach getDerivedStateFromError.
     if (typeof window !== 'undefined') {
       // eslint-disable-next-line no-console
-      console.error('[DristiX] Unhandled render error:', error, info.componentStack);
+      console.error('[Insight] Unhandled render error:', error, info.componentStack);
     }
   }
 
@@ -60,7 +60,7 @@ export class AppErrorBoundary extends React.Component<
       >
         <div className="max-w-3xl mx-auto space-y-4">
           <h1 className="text-2xl sm:text-3xl font-black text-theme-danger">
-            DristiX ran into a problem
+            Insight ran into a problem
           </h1>
           <p className="text-base">
             The application stopped unexpectedly instead of rendering a blank page. The
@@ -134,11 +134,11 @@ export function installGlobalErrorLogging(): void {
 
   window.addEventListener('error', (event) => {
     // eslint-disable-next-line no-console
-    console.error('[DristiX] Uncaught error:', event.error ?? event.message);
+    console.error('[Insight] Uncaught error:', event.error ?? event.message);
   });
 
   window.addEventListener('unhandledrejection', (event) => {
     // eslint-disable-next-line no-console
-    console.error('[DristiX] Unhandled promise rejection:', event.reason);
+    console.error('[Insight] Unhandled promise rejection:', event.reason);
   });
 }

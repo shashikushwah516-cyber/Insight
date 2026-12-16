@@ -1,6 +1,6 @@
-# DristiX Backend
+# Insight Backend
 
-Node.js + Express + MongoDB backend for DristiX.
+Node.js + Express + MongoDB backend for Insight.
 
 **Status: Phase 0 complete (scaffolding).** The API is fully implemented but not
 yet wired into the frontend. The app still runs in `local` mode, exactly as
@@ -40,10 +40,10 @@ Copy-Item .env.example .env
 Edit `server/.env`:
 
 ```env
-# Your local MongoDB. MONGODB_DB is a separate logical database, so DristiX never
+# Your local MongoDB. MONGODB_DB is a separate logical database, so Insight never
 # touches any of your other local databases.
 MONGODB_URI="mongodb://127.0.0.1:27017"
-MONGODB_DB="dristix"
+MONGODB_DB="insight"
 
 # Must be at least 32 characters. Generate one with:
 #   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -75,10 +75,10 @@ The seed creates:
 
 | Account | Credentials |
 |---|---|
-| Admin | `admin@dristix.local` / `admin123` |
-| Student | `rohit@dristix.edu` / `student123` |
-| Student | `ananya@dristix.edu` / `student123` |
-| Student | `vikram@dristix.edu` / `student123` |
+| Admin | `admin@insight.local` / `admin123` |
+| Student | `rohit@insight.edu` / `student123` |
+| Student | `ananya@insight.edu` / `student123` |
+| Student | `vikram@insight.edu` / `student123` |
 
 Plus the `SSC-CGL-01` exam with 4 questions.
 

@@ -43,12 +43,17 @@ async function verifyUser(req: Request, res: Response, next: NextFunction): Prom
   }
 
   const user = await User.findById(payload.sub)
-    .select('role email name')
+    .select('role email name status')
     .lean()
     .exec();
 
   if (!user) {
     res.status(401).json({ error: 'unauthorized', message: 'Account no longer exists.' });
+    return;
+  }
+
+  if ((user as { status?: string }).status === 'deactivated') {
+    res.status(403).json({ error: 'account_deactivated', message: 'This account has been deactivated.' });
     return;
   }
 

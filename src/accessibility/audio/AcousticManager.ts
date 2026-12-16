@@ -12,7 +12,7 @@ const PRIORITY_LEVELS: Record<AcousticPriority, number> = {
 };
 
 /**
- * AcousticManager provides a unified cognitive audio pipeline for DristiX.
+ * AcousticManager provides a unified cognitive audio pipeline for Insight.
  *
  * Responsibilities:
  * 1. Wraps existing `speechEngine` (Web Speech API) without duplicating engines.

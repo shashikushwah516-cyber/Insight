@@ -8,6 +8,7 @@ import { verbalizeMath } from '../../utils/mathVerbalizer';
 import { renderGeometrySvg, verbalizeGeometryDiagram } from '../../utils/geometryGenerator';
 import { extractQuestionsFromFile, extractAndStripImageUrls } from '../../utils/docxImport';
 import { extractQuestionsFromPdf } from '../../utils/pdfImport';
+import { parseAndValidateCsvQuestions } from '../../utils/csvImport';
 import { MathEquation } from '../common/MathEquation';
 import { AdminGraphBuilder } from './AdminGraphBuilder';
 import { AdminNotificationManager } from './AdminNotificationManager';
@@ -60,6 +61,8 @@ import {
   Clock,
   Activity,
   FileSpreadsheet,
+  Archive,
+  Globe,
 } from 'lucide-react';
 
 /**
@@ -101,7 +104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
   const [activeAdminTab, setActiveAdminTabState] = useState<'dashboard' | 'manage' | 'create' | 'students' | 'submissions' | 'notifications'>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = sessionStorage.getItem('dristix_admin_tab');
+        const saved = sessionStorage.getItem('insight_admin_tab');
         if (saved && ['dashboard', 'manage', 'create', 'students', 'submissions', 'notifications'].includes(saved)) {
           return saved as any;
         }
@@ -114,7 +117,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     setActiveAdminTabState(tab);
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.setItem('dristix_admin_tab', tab);
+        sessionStorage.setItem('insight_admin_tab', tab);
       } catch {}
     }
   };
@@ -123,10 +126,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
   const [globalSearch, setGlobalSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Admin Portal strictly enforces only 'Teal' (teal-cream) or 'Charcoal Dark' (dark)
+  // Admin Portal uses Insight Light (insight-light) or Charcoal Dark (dark)
   useEffect(() => {
-    if (theme !== 'teal-cream' && theme !== 'dark') {
-      setTheme('teal-cream');
+    if (theme !== 'insight-light' && theme !== 'dark' && theme !== 'teal-cream') {
+      setTheme('insight-light');
     }
   }, [theme, setTheme]);
 
@@ -210,7 +213,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
   // Initial spoken announcement upon entering Admin Studio
   useEffect(() => {
     announce(
-      'Welcome to DristiX Admin Studio. Use number keys 1 to 6 to switch tabs, or press B to return to the Student Portal.',
+      'Welcome to Insight Admin Studio. Use number keys 1 to 6 to switch tabs, or press B to return to the Student Portal.',
       'assertive',
       true
     );
@@ -242,12 +245,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
       void useExamStore.getState().loadCatalog();
     };
 
-    window.addEventListener('dristix:submission-updated', handleDataRefresh);
-    window.addEventListener('dristix:submission-deleted', handleDataRefresh);
-    window.addEventListener('dristix:submission-cleared', handleDataRefresh);
-    window.addEventListener('dristix:student-history-cleared', handleDataRefresh);
-    window.addEventListener('dristix:student-registered', handleDataRefresh);
-    window.addEventListener('dristix:catalog-updated', handleCatalogRefresh);
+    window.addEventListener('insight:submission-updated', handleDataRefresh);
+    window.addEventListener('insight:submission-deleted', handleDataRefresh);
+    window.addEventListener('insight:submission-cleared', handleDataRefresh);
+    window.addEventListener('insight:student-history-cleared', handleDataRefresh);
+    window.addEventListener('insight:student-registered', handleDataRefresh);
+    window.addEventListener('insight:catalog-updated', handleCatalogRefresh);
     window.addEventListener('focus', handleFocusRefresh);
 
     const interval = setInterval(() => {
@@ -257,12 +260,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     }, 15000);
 
     return () => {
-      window.removeEventListener('dristix:submission-updated', handleDataRefresh);
-      window.removeEventListener('dristix:submission-deleted', handleDataRefresh);
-      window.removeEventListener('dristix:submission-cleared', handleDataRefresh);
-      window.removeEventListener('dristix:student-history-cleared', handleDataRefresh);
-      window.removeEventListener('dristix:student-registered', handleDataRefresh);
-      window.removeEventListener('dristix:catalog-updated', handleCatalogRefresh);
+      window.removeEventListener('insight:submission-updated', handleDataRefresh);
+      window.removeEventListener('insight:submission-deleted', handleDataRefresh);
+      window.removeEventListener('insight:submission-cleared', handleDataRefresh);
+      window.removeEventListener('insight:student-history-cleared', handleDataRefresh);
+      window.removeEventListener('insight:student-registered', handleDataRefresh);
+      window.removeEventListener('insight:catalog-updated', handleCatalogRefresh);
       window.removeEventListener('focus', handleFocusRefresh);
       clearInterval(interval);
     };
@@ -363,6 +366,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
   const wordFileRef = useRef<HTMLInputElement | null>(null);
   /** Hidden PDF picker, opened by the "Import PDF" button. */
   const pdfFileRef = useRef<HTMLInputElement | null>(null);
+  /** Hidden CSV picker, opened by the "Import CSV" button. */
+  const csvFileRef = useRef<HTMLInputElement | null>(null);
 
   const convertImageUrlToBase64 = async (url: string): Promise<string> => {
     if (!url || !url.trim() || url.startsWith('data:')) return url;
@@ -378,7 +383,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
         });
       }
     } catch (err) {
-      console.warn('[dristix] client image conversion failed, passing original URL:', err);
+      console.warn('[insight] client image conversion failed, passing original URL:', err);
     }
     return url;
   };
@@ -410,7 +415,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
       soundEffects.playSuccess();
       announce(`AI Diagram Explanation generated successfully for Question ${q.questionNumber}.`, 'assertive', true);
     } catch (err: any) {
-      console.error('[dristix] explainDiagram error', err);
+      console.error('[insight] explainDiagram error', err);
       // Check if session expired / unauthorized
       if (err.status === 401 || err.code === 'unauthorized') {
         setFormError('Your admin session has expired. Please log in again to generate AI explanations.');
@@ -710,7 +715,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `dristix_students_roster_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `insight_students_roster_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -719,6 +724,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
 
   const handleDuplicateExam = async (examId: string, type: 'exam' | 'practice') => {
     try {
+      const ds = getDataSource();
+      if (ds.exams.duplicateExam) {
+        const created = await ds.exams.duplicateExam(examId);
+        await useExamStore.getState().loadCatalog();
+        soundEffects.playSuccess();
+        announce(`Exam duplicated as ${created.code}.`, 'assertive', true);
+        return;
+      }
       const fullExam = await loadExamForEdit(examId);
       if (!fullExam) {
         announce('Could not duplicate exam: Paper data unavailable.', 'assertive', true);
@@ -741,6 +754,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     } catch (err) {
       console.error('Failed to duplicate exam:', err);
       announce('Failed to duplicate exam.', 'assertive', true);
+    }
+  };
+
+  const handleTogglePublishExam = async (examId: string, currentPublished: boolean | undefined) => {
+    try {
+      const ds = getDataSource();
+      if (!ds.exams.togglePublishExam) return;
+      const next = currentPublished === false;
+      await ds.exams.togglePublishExam(examId, next);
+      await useExamStore.getState().loadCatalog();
+      soundEffects.playSelect();
+      announce(next ? 'Examination published.' : 'Examination unpublished.', 'polite', true);
+    } catch (err) {
+      console.error('Failed to toggle publish state:', err);
+      announce('Could not update publication status.', 'assertive', true);
+    }
+  };
+
+  const handleToggleArchiveExam = async (examId: string, currentArchived: boolean | undefined) => {
+    try {
+      const ds = getDataSource();
+      if (!ds.exams.toggleArchiveExam) return;
+      const next = !currentArchived;
+      await ds.exams.toggleArchiveExam(examId, next);
+      await useExamStore.getState().loadCatalog();
+      soundEffects.playSelect();
+      announce(next ? 'Examination archived.' : 'Examination restored from archive.', 'polite', true);
+    } catch (err) {
+      console.error('Failed to toggle archive state:', err);
+      announce('Could not update archive status.', 'assertive', true);
+    }
+  };
+
+  const handleToggleStudentStatus = async (student: StudentProfile) => {
+    try {
+      const ds = getDataSource();
+      if (!ds.auth.setStudentStatus) return;
+      const nextStatus = student.status === 'deactivated' ? 'active' : 'deactivated';
+      await ds.auth.setStudentStatus(student.id, nextStatus);
+      await useAuthStore.getState().fetchStudents();
+      soundEffects.playSelect();
+      announce(`Candidate ${student.name} marked ${nextStatus}.`, 'polite', true);
+    } catch (err) {
+      console.error('Failed to toggle student status:', err);
+      announce('Could not update candidate status.', 'assertive', true);
     }
   };
 
@@ -828,7 +886,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `dristix_examination_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `insight_examination_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1176,6 +1234,69 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
     }
   };
 
+  const handleImportCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setFormError('');
+    setFormSuccess('');
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError(`CSV file "${file.name}" exceeds the 5 MB safety limit.`);
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const parsed = parseAndValidateCsvQuestions(text);
+      if (parsed.questions.length === 0) {
+        setFormError(parsed.errors[0] || `No valid questions found in "${file.name}".`);
+        return;
+      }
+
+      const stamp = Date.now();
+      const imported: QuestionItem[] = parsed.questions.map((q, i) => ({
+        id: `imported-csv-q-${stamp}-${i}`,
+        section: q.section || 'General',
+        questionNumber: i + 1,
+        questionText: q.questionText,
+        questionType: 'MCQ',
+        diagramDescription: q.diagramDescription,
+        options: q.options.map((optText, oi) => ({
+          id: `opt_csv_${stamp}_${i}_${oi + 1}`,
+          number: oi + 1,
+          text: optText,
+        })),
+        correctOption: q.correctOption,
+        explanation: q.explanation,
+        hint: q.hint,
+        marks: q.marks,
+        negativeMarks: q.negativeMarks,
+        topic: q.topic,
+        difficulty: q.difficulty,
+      }));
+
+      setQuestions(imported);
+      setTotalMarks(imported.reduce((acc, q) => acc + (q.marks || 2), 0));
+
+      const detailParts: string[] = [
+        `Imported ${imported.length} validated question${imported.length === 1 ? '' : 's'} from "${file.name}".`,
+      ];
+      if (parsed.errors.length > 0) {
+        detailParts.push(`Skipped ${parsed.errors.length} invalid row(s): ${parsed.errors.slice(0, 2).join(' ')}`);
+      }
+      if (parsed.warnings.length > 0) {
+        detailParts.push(`${parsed.warnings.length} row(s) missing explanations.`);
+      }
+      setFormSuccess(detailParts.join(' '));
+      announce(`Imported ${imported.length} questions from CSV ${file.name}.`, 'assertive', true);
+      soundEffects.playSuccess();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : `Could not parse CSV "${file.name}".`);
+    }
+  };
+
   const handleRemoveQuestion = (idx: number) => {
     setQuestions((prev) => {
       if (prev.length <= 1) return prev;
@@ -1269,7 +1390,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
 
     // Trigger real-time cross-tab & cross-window notification and catalog sync for students
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('dristix:notification-broadcast'));
+      window.dispatchEvent(new CustomEvent('insight:notification-broadcast'));
     }
     try {
       authBroadcastChannel?.postMessage({
@@ -1306,10 +1427,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
           </button>
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#006d5c] text-white flex items-center justify-center font-black text-xs shadow-md">
-              DX
+              IN
             </div>
             <div>
-              <h1 className="text-sm font-black text-white leading-tight">DrishtiX</h1>
+              <h1 className="text-sm font-black text-white leading-tight">Insight</h1>
               <span className="text-[10px] text-teal-300/80 font-bold block">Admin Portal</span>
             </div>
           </div>
@@ -1373,10 +1494,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
           <div className="flex items-center justify-between pb-4 border-b border-[#0d3b45]">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-[#006d5c] text-white flex items-center justify-center font-black text-sm shadow-md">
-                DX
+                IN
               </div>
               <div>
-                <h2 className="text-base font-black text-white tracking-wide leading-tight">DrishtiX</h2>
+                <h2 className="text-base font-black text-white tracking-wide leading-tight">Insight</h2>
                 <span className="text-[11px] font-semibold text-teal-300/80">Admin Portal</span>
               </div>
             </div>
@@ -1609,7 +1730,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
           <div className="hidden xs:block relative p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#063b44] via-[#02242b] to-[#011417] border border-[#006d5c]/30 overflow-hidden shadow-lg">
             <div className="absolute right-0 bottom-0 w-24 h-24 bg-[#006d5c]/10 rounded-full blur-xl pointer-events-none" />
             <div className="relative z-10 space-y-1">
-              <div className="text-xs font-black tracking-wide text-teal-300">DrishtiX</div>
+              <div className="text-xs font-black tracking-wide text-teal-300">Insight</div>
               <p className="text-[11px] font-bold text-teal-100/90 leading-snug">
                 Accessible Education Stronger Futures
               </p>
@@ -1677,7 +1798,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
               type="button"
               onClick={() => {
                 soundEffects.playSuccess();
-                announce('Voice AI Assistant activated for DrishtiX Administration.');
+                announce('Voice AI Assistant activated for Insight Administration.');
               }}
               className="px-3.5 py-1.5 rounded-full bg-[#006d5c] hover:bg-[#005a4c] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition"
               title="Voice AI Assistant"
@@ -1722,21 +1843,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
               </button>
             </div>
 
-            {/* Quick Multi-Theme Switcher (Teal & Charcoal Dark Only) */}
+            {/* Quick Multi-Theme Switcher (Insight Light & Charcoal Dark) */}
             <button
               type="button"
               onClick={() => {
-                const next: ThemeMode = theme === 'dark' ? 'teal-cream' : 'dark';
+                const next: ThemeMode = theme === 'dark' ? 'insight-light' : 'dark';
                 setTheme(next);
                 soundEffects.playSelect();
-                const label = next === 'dark' ? 'Charcoal Dark' : 'Teal';
+                const label = next === 'dark' ? 'Charcoal Dark' : 'Insight Light';
                 useAnnouncerStore
                   .getState()
                   .announce(`Theme changed to ${label}.`, 'assertive', true);
               }}
               className="px-3 py-1.5 rounded-xl border border-theme-border bg-theme-surface hover:bg-theme-border/30 text-xs sm:text-sm font-bold flex items-center gap-1.5 text-theme-text transition cursor-pointer"
-              title={`Current theme: ${theme === 'dark' ? 'Charcoal Dark' : 'Teal'}. Click to toggle theme.`}
-              aria-label={`Current theme: ${theme === 'dark' ? 'Charcoal Dark' : 'Teal'}. Click to toggle theme.`}
+              title={`Current theme: ${theme === 'dark' ? 'Charcoal Dark' : 'Insight Light'}. Click to toggle theme.`}
+              aria-label={`Current theme: ${theme === 'dark' ? 'Charcoal Dark' : 'Insight Light'}. Click to toggle theme.`}
             >
               {theme === 'dark' ? (
                 <Moon className="w-4 h-4 text-emerald-400" aria-hidden="true" />
@@ -1754,12 +1875,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
             <div className="flex items-center gap-2.5 pl-2.5 border-l border-theme-border">
               <div className="relative">
                 <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#006d5c] to-teal-400 text-white flex items-center justify-center font-black text-sm shadow-xs">
-                  Dx
+                  IN
                 </div>
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#051c22]" />
               </div>
               <div className="hidden sm:block text-left">
-                <div className="text-xs sm:text-sm font-extrabold text-theme-text leading-none">DrishtiX Administrator</div>
+                <div className="text-xs sm:text-sm font-extrabold text-theme-text leading-none">Insight Administrator</div>
                 <div className="text-[11px] text-theme-text/60 font-mono mt-0.5 flex items-center gap-1">
                   <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">Super Admin</span>
                 </div>
@@ -1806,7 +1927,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                         <span className="text-xs text-theme-text/60 font-medium">Atlas Live Synchronized</span>
                       </div>
                       <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-theme-text tracking-tight">
-                        {greeting}, DrishtiX Administrator!
+                        {greeting}, Insight Administrator!
                       </h1>
                       <p className="text-xs sm:text-sm text-theme-text/80 leading-relaxed">
                         Manage examinations, oversee candidate accommodation preferences, author multimodal questions, and monitor evaluative telemetry in real-time.
@@ -1833,14 +1954,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                     <div className="relative z-10 p-3 sm:px-5 sm:py-3.5 rounded-xl sm:rounded-2xl bg-theme-surface/90 backdrop-blur-md border border-theme-border shadow-xs sm:shadow-sm flex items-center justify-between sm:block sm:text-right w-full sm:w-auto shrink-0 gap-3">
                       <div className="flex items-center gap-2.5 sm:block">
                         <div className="sm:hidden w-8 h-8 rounded-lg bg-theme-primary/10 text-theme-primary flex items-center justify-center font-black text-xs shrink-0">
-                          DX
+                          IN
                         </div>
                         <div>
                           <span className="block text-xs sm:text-base font-black text-theme-primary tracking-tight leading-snug">
                             “Accessible Education, Stronger Futures”
                           </span>
                           <span className="block text-[10px] text-theme-text/60 font-semibold mt-0.5">
-                            DrishtiX Architecture v2.4
+                            Insight Architecture v2.4
                           </span>
                         </div>
                       </div>
@@ -3123,9 +3244,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                                     <div className="font-extrabold text-theme-text text-sm sm:text-base group-hover:text-[#005a4c] dark:hover:text-teal-300 transition truncate">
                                       {std.name}
                                     </div>
-                                    <div className="text-xs text-theme-text/60 flex items-center gap-1.5 mt-0.5">
-                                      <span className={`w-1.5 h-1.5 rounded-full ${hasAttempts ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                                      <span>{hasAttempts ? 'Active Candidate' : 'Registered / Enrolled'}</span>
+                                    <div className="text-xs text-theme-text/60 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                      <span className={`w-1.5 h-1.5 rounded-full ${std.status === 'deactivated' ? 'bg-rose-500' : hasAttempts ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                                      <span>{std.status === 'deactivated' ? 'Deactivated' : hasAttempts ? 'Active Candidate' : 'Registered / Enrolled'}</span>
+                                      {std.phone && (
+                                        <span className="font-mono text-[11px] text-theme-text/70">· {std.phone}</span>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -3189,7 +3313,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                               {/* Action Buttons */}
                               <td className="py-4 px-5 text-right">
                                 <div className="flex items-center justify-end gap-2">
-                                  {/* View Profile Button */}
+                                  {/* Profile View Button */}
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -3201,6 +3325,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                     <span>Profile</span>
+                                  </button>
+
+                                  {/* Activate / Deactivate Button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleToggleStudentStatus(std)}
+                                    className="px-2.5 py-1.5 rounded-xl border border-theme-border bg-theme-bg hover:border-amber-500/50 text-theme-text text-xs font-bold transition"
+                                    title={std.status === 'deactivated' ? 'Reactivate Candidate' : 'Deactivate Candidate'}
+                                  >
+                                    {std.status === 'deactivated' ? 'Activate' : 'Deactivate'}
                                   </button>
 
                                   {/* Remove Account Button */}
@@ -3697,6 +3831,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                             <div className="flex items-center gap-1.5 ml-auto">
                               <button
                                 type="button"
+                                onClick={() => void handleTogglePublishExam(exam.id, (exam as any).published)}
+                                className="px-2 py-1 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text text-xs font-bold flex items-center gap-1 transition"
+                                title={(exam as any).published === false ? 'Publish Exam' : 'Unpublish Exam'}
+                              >
+                                <Globe className="w-3.5 h-3.5" />
+                                <span>{(exam as any).published === false ? 'Publish' : 'Unpublish'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleArchiveExam(exam.id, (exam as any).archived)}
+                                className="p-1.5 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text/70 hover:text-theme-text text-xs transition"
+                                title={(exam as any).archived ? 'Restore from Archive' : 'Archive Exam'}
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => void handleDuplicateExam(exam.id, 'exam')}
                                 className="p-1.5 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text/70 hover:text-theme-text text-xs transition"
                                 title="Duplicate Mock Test"
@@ -3823,6 +3976,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                             <div className="flex items-center gap-1.5 ml-auto">
                               <button
                                 type="button"
+                                onClick={() => void handleTogglePublishExam(drill.id, (drill as any).published)}
+                                className="px-2 py-1 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text text-xs font-bold flex items-center gap-1 transition"
+                                title={(drill as any).published === false ? 'Publish Drill' : 'Unpublish Drill'}
+                              >
+                                <Globe className="w-3.5 h-3.5" />
+                                <span>{(drill as any).published === false ? 'Publish' : 'Unpublish'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleArchiveExam(drill.id, (drill as any).archived)}
+                                className="p-1.5 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text/70 hover:text-theme-text text-xs transition"
+                                title={(drill as any).archived ? 'Restore from Archive' : 'Archive Drill'}
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => void handleDuplicateExam(drill.id, 'practice')}
                                 className="p-1.5 rounded-xl border border-theme-border bg-theme-bg hover:bg-theme-border/30 text-theme-text/70 hover:text-theme-text text-xs transition"
                                 title="Duplicate Practice Drill"
@@ -3901,6 +4073,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
 
                   <button
                     type="button"
+                    onClick={() => csvFileRef.current?.click()}
+                    className="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition"
+                    title="Import validated questions from .csv file"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                    <span>Import CSV (.csv)</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleAddQuestion}
                     className="px-3.5 py-2 rounded-xl bg-[#006d5c] hover:bg-[#005a4c] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition"
                   >
@@ -3924,6 +4106,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                     onChange={handleImportPdfFile}
                     className="hidden"
                     aria-label="Choose a PDF document to import questions from"
+                  />
+
+                  <input
+                    ref={csvFileRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleImportCsvFile}
+                    className="hidden"
+                    aria-label="Choose a CSV file to import validated questions from"
                   />
                 </div>
               </div>
@@ -4960,10 +5151,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                         },
                       },
                       {
-                        label: `Toggle Theme: ${theme === 'dark' ? 'Teal' : 'Charcoal Dark'}`,
+                        label: `Toggle Theme: ${theme === 'dark' ? 'Insight Light' : 'Charcoal Dark'}`,
                         icon: theme === 'dark' ? Sun : Moon,
                         action: () => {
-                          const next: ThemeMode = theme === 'dark' ? 'teal-cream' : 'dark';
+                          const next: ThemeMode = theme === 'dark' ? 'insight-light' : 'dark';
                           setTheme(next);
                           soundEffects.playSelect();
                         },
@@ -5115,7 +5306,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onReturnToStudent }) => 
                   <span>↑↓ to navigate</span>
                   <span>Esc to dismiss</span>
                 </div>
-                <span className="font-bold text-[#005a4c] dark:text-teal-300">DrishtiX Enterprise Command Suite</span>
+                <span className="font-bold text-[#005a4c] dark:text-teal-300">Insight Enterprise Command Suite</span>
               </div>
             </div>
           </div>

@@ -2,17 +2,19 @@ import React, { useState } from 'react';
 import {
   Accessibility, Ear, Keyboard, Contrast, Languages,
   FileText, Lightbulb, BarChart3, GraduationCap, Landmark,
-  ShieldCheck, Train, ListChecks, BookOpen, BadgeCheck,
-  MousePointer2, Timer, Mic, ArrowRight, Volume2,
+  ShieldCheck, Train, ListChecks, BadgeCheck,
+  Timer, Mic, ArrowRight, Volume2,
   ChevronDown, Sparkles, Zap, Lock, Globe, Star,
   UserCheck, PlayCircle, CheckCircle2, Settings2,
   TrendingUp, Shield, Check,
 } from 'lucide-react';
 import { speechEngine } from '../../utils/speechEngine';
 import { soundEffects } from '../../utils/soundEffects';
+import { useExamStore } from '../../store/useExamStore';
 
 interface SectionProps {
   onSignIn: () => void;
+  onRegister?: () => void;
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -84,14 +86,14 @@ const FEATURES = [
   { icon: Accessibility, label: 'Visually Impaired First'   },
   { icon: Ear,           label: 'Screen Reader Optimized'   },
   { icon: Keyboard,      label: 'Keyboard-only Navigation'  },
-  { icon: Contrast,      label: 'High Contrast Themes'      },
+  { icon: Contrast,      label: '4 Calm & Dark Themes'      },
   { icon: Languages,     label: 'Hindi & English Voice'     },
-  { icon: FileText,      label: 'Mock Tests & Practice'     },
+  { icon: FileText,      label: '30+ Mock & Practice Tests' },
   { icon: Lightbulb,     label: 'Hints, Solutions & Review' },
   { icon: BarChart3,     label: 'Performance Analytics'     },
   { icon: Lock,          label: 'Server-side Timers'        },
+  { icon: UserCheck,     label: 'Editable Student Profile'  },
   { icon: Globe,         label: 'Multi-language Voice'      },
-  { icon: Star,          label: 'Previous Year Papers'      },
   { icon: Zap,           label: 'Instant Results'           },
 ] as const;
 
@@ -134,26 +136,26 @@ const STEPS = [
   {
     num: '01',
     icon: UserCheck,
-    title: 'Sign in',
-    body: 'Use the roll number and password issued by your institution. No sign-up friction.',
+    title: 'Register or sign in',
+    body: 'Self-register with Email OTP or Google Sign-In, or log in using your roll number and password.',
   },
   {
     num: '02',
     icon: Settings2,
-    title: 'Set preferences',
-    body: 'Choose your contrast theme, scale text up to 200%, and toggle spoken output.',
+    title: 'Personalize accessibility',
+    body: 'Choose Arctic Blue, Sage Green, Lavender Calm, or Midnight Navy, scale text up to 200%, and tune speech.',
   },
   {
     num: '03',
     icon: PlayCircle,
-    title: 'Start your test',
-    body: 'Pick an exam from the catalogue and launch. The server starts your timer immediately.',
+    title: 'Take timed or practice tests',
+    body: 'Launch any of 30 verified mocks or drills. Answers autosave while the server enforces your clock.',
   },
   {
     num: '04',
     icon: TrendingUp,
-    title: 'Review analytics',
-    body: 'After submission, get a full diagnostic report with accuracy, scores and time breakdown.',
+    title: 'Review score & profile',
+    body: 'Inspect section accuracy, step-by-step solutions, attempt history, and update details in My Profile.',
   },
 ] as const;
 
@@ -217,43 +219,43 @@ const CATEGORIES = [
   {
     icon: GraduationCap,
     name: 'Staff Selection',
-    detail: 'SSC CGL Tier-1 mock tests and reasoning drills for competitive prep.',
-    tag: 'SSC CGL',
+    detail: 'SSC CGL, CHSL, MTS, CPO, and GD mock tests and foundation sets.',
+    tag: 'SSC CGL & CHSL',
     featured: true,
   },
   {
     icon: Landmark,
     name: 'Banking & Insurance',
-    detail: 'IBPS PO speed drills and quantitative arithmetic practice sets.',
-    tag: 'IBPS PO',
+    detail: 'Banking PO, Clerk prelims, mains Quant & Reasoning, and Financial Awareness.',
+    tag: 'PO & Clerk',
     featured: false,
   },
   {
     icon: ShieldCheck,
     name: 'Civil Services',
-    detail: 'UPSC CSAT Paper-II and general studies prep modules.',
-    tag: 'UPSC',
+    detail: 'Prelims General Studies mocks and CSAT aptitude & comprehension papers.',
+    tag: 'GS & CSAT',
     featured: false,
   },
   {
     icon: Train,
     name: 'Railways',
-    detail: 'RRB NTPC general awareness sprint and technical sections.',
-    tag: 'RRB NTPC',
+    detail: 'Railway NTPC, Group D, and ALP foundation mock examinations.',
+    tag: 'NTPC & ALP',
+    featured: false,
+  },
+  {
+    icon: BarChart3,
+    name: 'Quantitative & DI',
+    detail: 'Arithmetic, Algebra, Number System, and screen-reader accessible DI charts.',
+    tag: 'Quant & DI',
     featured: false,
   },
   {
     icon: ListChecks,
-    name: 'Logical Reasoning',
-    detail: 'Syllogisms, seating arrangement and series drills.',
-    tag: 'Reasoning',
-    featured: false,
-  },
-  {
-    icon: BookOpen,
-    name: 'Verbal Ability',
-    detail: 'Vocabulary, grammar correction and reading comprehension.',
-    tag: 'English',
+    name: 'Reasoning, English & GK',
+    detail: 'Series, Puzzles, Grammar, Static GK, Science, and Computer Literacy drills.',
+    tag: 'Core Drills',
     featured: false,
   },
 ] as const;
@@ -266,9 +268,9 @@ export const ExamCategories: React.FC<SectionProps> = ({ onSignIn }) => (
         <div className="max-w-xl">
           <SectionHeader
             center={false}
-            pill={<><Star className="w-3 h-3" aria-hidden="true" />Exam Catalogue</>}
+            pill={<><Star className="w-3 h-3" aria-hidden="true" />30 Verified Tests · 835 Questions</>}
             heading={<>Every Major Exam,{' '}<span className="dx-gradient-text">Fully Accessible.</span></>}
-            sub="Pick your target exam and start practising — each test is readable aloud, answerable by voice, navigable by keyboard alone."
+            sub="Filter by category, difficulty, duration, or completion status — each test is keyboard-complete and spoken aloud."
           />
         </div>
         <button
@@ -377,12 +379,12 @@ const VOICE_DEMOS = [
   {
     cmd: 'Read question',
     desc: 'Reads the current question and section aloud.',
-    output: 'Question 3 of 10. Quantitative Aptitude: What is the measure of each interior angle of an equilateral triangle?',
+    output: 'Question 3 of 30. Quantitative Aptitude: What is the measure of each interior angle of an equilateral triangle?',
   },
   {
     cmd: 'Option 3',
-    desc: 'Selects choice 3 and confirms full option text back.',
-    output: 'Option 3 selected: 120 degrees. Say "Next question" to continue.',
+    desc: 'Asks for spoken confirmation with the full option text before saving.',
+    output: 'Confirm selection: Option 3 (120 degrees). Say "Yes, confirm" or repeat "Option 3" to select it.',
   },
   {
     cmd: 'Mark for review',
@@ -392,7 +394,7 @@ const VOICE_DEMOS = [
   {
     cmd: 'Next question',
     desc: 'Navigates immediately to the next question.',
-    output: 'Moving to Question 4 of 10. Section: Quantitative Aptitude.',
+    output: 'Moving to Question 4 of 30. Section: Quantitative Aptitude.',
   },
 ] as const;
 
@@ -431,7 +433,7 @@ export const VoiceShowcase: React.FC = () => {
               </span>
             </>
           }
-          sub="Tap any command to preview how DristiX listens, confirms and navigates in real time."
+          sub="Tap any command to preview how Insight listens, confirms and navigates in real time."
         />
 
         <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
@@ -570,7 +572,7 @@ export const VoiceShowcase: React.FC = () => {
             {/* System response */}
             <div className="flex-1">
               <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.15em] text-theme-text-secondary mb-1.5 sm:mb-2.5">
-                DristiX Spoken Response
+                Insight Spoken Response
               </p>
               <div
                 className="flex items-start gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-xl border-2 h-full min-h-[85px] sm:min-h-[100px]"
@@ -610,27 +612,27 @@ export const VoiceShowcase: React.FC = () => {
 const FACTS = [
   {
     icon: BadgeCheck,
-    value: '100%',
-    sub: 'WCAG Compliance',
-    label: 'Built to WCAG 2.1 AA, audited with axe-core in the exam portal',
+    value: '30',
+    sub: 'Published Tests',
+    label: 'Full-length mocks (30 Qs) and practice drills (25 Qs) backed by MongoDB',
+  },
+  {
+    icon: FileText,
+    value: '835',
+    sub: 'Verified Questions',
+    label: 'Unique prompts with explanations, negative marking, and DI chart summaries',
   },
   {
     icon: Contrast,
     value: '4',
-    sub: 'Contrast Themes',
-    label: 'High-contrast themes, plus text scaling up to 200% on all pages',
-  },
-  {
-    icon: MousePointer2,
-    value: '0',
-    sub: 'Mouse Required',
-    label: 'Every step on the platform works by voice or keyboard alone',
+    sub: 'Student Themes',
+    label: 'Arctic Blue, Sage Green, Lavender Calm & Midnight Navy, up to 200% zoom',
   },
   {
     icon: Languages,
     value: '2',
     sub: 'Voice Languages',
-    label: 'Hindi and English voice engines read every question aloud',
+    label: 'Hindi & English voice readers with confirmation-gated voice commands',
   },
 ] as const;
 
@@ -692,16 +694,16 @@ const REASONS = [
   {
     icon: Mic,
     tag: 'Hands-Free',
-    title: 'Answer by voice, not cursor',
-    body: 'Say "Option 3" and the assistant repeats the option\'s own words back — never just the number — so you know exactly what was recorded.',
-    extras: ['Full option confirmation', 'Mark for review', 'Navigate sections'],
+    title: 'Answer by voice, with confirmation',
+    body: 'Say "Option 3" and Insight confirms the full option text before saving — and always asks for explicit confirmation before submitting your test.',
+    extras: ['Voice confirmation guard', 'Mark for review', 'Navigate sections'],
   },
   {
     icon: Contrast,
     tag: 'Accessible',
     title: 'Set up access before sign-in',
-    body: 'Four contrast themes, text scaling up to 200%, line spacing and hyper-legible type are available on this public page — not buried in settings.',
-    extras: ['4 WCAG contrast themes', 'Text scaling to 200%', 'Dyslexia-friendly font'],
+    body: 'Arctic Blue, Sage Green, Lavender Calm, and Midnight Navy themes, text scaling up to 200%, and spacing controls sync directly to your student account.',
+    extras: ['4 Student themes', 'Text scaling to 200%', 'Saved to My Profile'],
   },
   {
     icon: Timer,
@@ -719,7 +721,7 @@ export const WhyChoose: React.FC = () => (
         className="max-w-5xl"
         subClassName="max-w-none md:whitespace-nowrap"
         pill={<><BadgeCheck className="w-3 h-3" aria-hidden="true" />Accessibility First</>}
-        heading={<>Why Choose <span className="dx-gradient-text">DristiX?</span></>}
+        heading={<>Why Choose <span className="dx-gradient-text">Insight?</span></>}
         sub="Accessibility is not a bolt-on screen reader mode — it is the interaction model the whole exam is built around."
       />
 
@@ -783,23 +785,23 @@ export const WhyChoose: React.FC = () => (
 const FAQS = [
   {
     q: 'How does hands-free voice control work during exams?',
-    a: 'Activate voice control via your microphone. Commands like "Read Question", "Select Option 2", "Mark for Review" and "Next Question" let you complete an entire exam without touching a mouse or keyboard.',
+    a: 'Activate voice control via your microphone. Commands like "Read Question", "Option 2" (with spoken confirmation), "Mark for Review", and "Next Question" let you navigate an exam hands-free, with explicit confirmation required before final submission.',
   },
   {
     q: 'Can blind or low-vision candidates take tests independently?',
-    a: 'Yes. DristiX is screen-reader-first, audited with axe-core for WCAG 2.1 AA compliance. Questions, choices, timers and diagnostic reports are all read aloud automatically.',
+    a: 'Yes. Insight is built for screen-reader navigation, live status announcements, keyboard shortcuts, and 200% text scaling targeting WCAG 2.2 AA, with text descriptions and summaries for Data Interpretation charts.',
   },
   {
     q: 'Which competitive exams are currently supported?',
-    a: 'Full mock tests for SSC CGL, IBPS PO, UPSC CSAT, RRB NTPC, plus General Reasoning and Verbal Ability modules are available in the current catalogue.',
+    a: '30 verified mock tests and practice drills spanning Staff Selection (SSC CGL, CHSL, MTS, CPO, GD), Banking & Insurance, Railways, Civil Services (GS & CSAT), Quantitative Aptitude, Reasoning, English, and Computer Literacy.',
   },
   {
     q: 'How do I change contrast themes or text scaling?',
-    a: 'The header bar lets you cycle between High Contrast Light, High Contrast Dark, Yellow on Black and Warm Sepia themes, and scale text up to 200% — all before you sign in.',
+    a: 'The header bar and Accessibility Preferences modal let you switch between Arctic Blue, Sage Green, Lavender Calm, and Midnight Navy modes, adjust line/letter spacing, and scale text up to 200%.',
   },
   {
     q: 'Are exam countdown clocks server-authoritative?',
-    a: 'Yes. The exam deadline is stored and calculated on the server. Closing a tab, refreshing or losing internet connection will never reset or alter your exam timer.',
+    a: 'Yes. The exam deadline is stored and calculated on the server, answers autosave with retry, and refreshing or reconnecting resumes your in-progress attempt without losing time or recorded choices.',
   },
 ] as const;
 
@@ -880,7 +882,7 @@ export const FaqSection: React.FC = () => {
    CLOSING CTA — full-bleed cinematic
 ═══════════════════════════════════════════════════════════════════ */
 
-export const ClosingCta: React.FC<SectionProps> = ({ onSignIn }) => (
+export const ClosingCta: React.FC<SectionProps> = ({ onSignIn, onRegister }) => (
   <section className="dx-closing-cta relative py-14 sm:py-28 lg:py-40 overflow-hidden" style={{ background: 'var(--primary-gradient)' }}>
     {/* Subtle grid */}
     <div
@@ -917,43 +919,55 @@ export const ClosingCta: React.FC<SectionProps> = ({ onSignIn }) => (
         }}
       >
         <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-        Start Today — Free
+        Student Portal · Free Access
       </span>
 
       <h2 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-[-0.03em] sm:tracking-[-0.045em] leading-[1.1] sm:leading-[1.05] text-theme-primary-text text-balance xl:whitespace-nowrap">
         The test starts the moment you're ready.
       </h2>
 
-      <p className="mt-4 sm:mt-7 text-sm sm:text-lg lg:text-xl leading-relaxed text-theme-primary-text opacity-90 font-medium max-w-none md:whitespace-nowrap mx-auto text-balance">
-        <span className="block sm:inline">Sign in with the roll number and password your institution issued.</span>{' '}
-        <span className="block sm:inline mt-0.5 sm:mt-0">Registration is by institution invitation&nbsp;only.</span>
+      <p className="mt-4 sm:mt-7 text-sm sm:text-lg lg:text-xl leading-relaxed text-theme-primary-text opacity-90 font-medium max-w-3xl mx-auto text-balance">
+        Register with Email OTP or Google Sign-In, or log in with your roll number. All preferences and attempt analytics stay synced to your profile.
       </p>
 
       <div className="mt-6 sm:mt-10 lg:mt-14 flex flex-col sm:flex-row justify-center gap-3 sm:gap-5">
         <button
           type="button"
           onClick={onSignIn}
-          className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-12 rounded-2xl font-black text-sm sm:text-lg transition-all hover:scale-105 active:scale-97 flex items-center justify-center gap-2.5 sm:gap-3 group shadow-2xl cursor-pointer"
+          className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-10 rounded-2xl font-black text-sm sm:text-lg transition-all hover:scale-105 active:scale-97 flex items-center justify-center gap-2.5 sm:gap-3 group shadow-2xl cursor-pointer"
           style={{ background: 'var(--bg-page)', color: 'var(--text-primary)' }}
         >
-          <span>Sign in to your account</span>
+          <span>Sign in to Student Portal</span>
           <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </button>
+        {onRegister && (
+          <button
+            type="button"
+            onClick={onRegister}
+            className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-9 rounded-2xl border-2 font-extrabold text-sm sm:text-lg text-theme-primary-text hover:scale-105 active:scale-97 transition-all inline-flex items-center justify-center cursor-pointer"
+            style={{
+              borderColor: 'color-mix(in srgb, var(--primary-text) 45%, transparent)',
+              background: 'color-mix(in srgb, var(--primary-text) 12%, transparent)',
+            }}
+          >
+            Create Free Account
+          </button>
+        )}
         <a
           href="#exams"
-          className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-9 rounded-2xl border-2 font-extrabold text-sm sm:text-lg text-theme-primary-text hover:scale-105 active:scale-97 transition-all inline-flex items-center justify-center no-underline cursor-pointer"
+          className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-8 rounded-2xl border-2 font-extrabold text-sm sm:text-lg text-theme-primary-text hover:scale-105 active:scale-97 transition-all inline-flex items-center justify-center no-underline cursor-pointer"
           style={{
             borderColor: 'color-mix(in srgb, var(--primary-text) 35%, transparent)',
             background: 'color-mix(in srgb, var(--primary-text) 8%, transparent)',
           }}
         >
-          Browse exams first
+          Browse exams
         </a>
       </div>
 
       {/* Trust badges */}
       <div className="mt-8 sm:mt-10 lg:mt-14 flex flex-wrap justify-center items-center gap-2.5 sm:gap-4">
-        {['WCAG 2.1 AA', 'Screen Reader First', 'Keyboard Complete', 'Server Timers'].map((t) => (
+        {['WCAG 2.2 AA Target', 'Screen Reader First', 'Keyboard Complete', 'Server Timers'].map((t) => (
           <span
             key={t}
             className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors shadow-xs"
@@ -976,7 +990,7 @@ export const ClosingCta: React.FC<SectionProps> = ({ onSignIn }) => (
    FOOTER
 ═══════════════════════════════════════════════════════════════════ */
 
-export const LandingFooter: React.FC<SectionProps> = ({ onSignIn }) => (
+export const LandingFooter: React.FC<SectionProps> = ({ onSignIn, onRegister }) => (
   <footer
     role="contentinfo"
     style={{
@@ -994,12 +1008,12 @@ export const LandingFooter: React.FC<SectionProps> = ({ onSignIn }) => (
             className="w-10 h-10 grid place-items-center rounded-xl text-theme-primary-text font-black text-sm shadow-lg"
             style={{ background: 'var(--primary-gradient)', boxShadow: '0 4px 16px var(--primary-glow)' }}
           >
-            DX
+            IN
           </span>
-          <span className="font-black text-xl tracking-tight text-theme-text">DristiX</span>
+          <span className="font-black text-xl tracking-tight text-theme-text">Insight</span>
         </div>
         <p className="text-sm leading-relaxed text-theme-text-secondary font-medium max-w-sm">
-          An accessible examination and practice portal: screen-reader first, keyboard-complete and spoken from end to end.
+          Student examination and practice portal: screen-reader ready, keyboard-complete, and voice-assisted end to end.
         </p>
         <div
           className="mt-5 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl"
@@ -1009,15 +1023,20 @@ export const LandingFooter: React.FC<SectionProps> = ({ onSignIn }) => (
           }}
         >
           <Shield className="w-3.5 h-3.5 text-theme-primary" aria-hidden="true" />
-          <span className="text-xs font-bold text-theme-primary">WCAG 2.1 AA Compliant</span>
+          <span className="text-xs font-bold text-theme-primary">WCAG 2.2 AA Target</span>
         </div>
       </div>
 
       {/* Portal links */}
       <nav aria-label="Portal links">
-        <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-theme-text-secondary mb-5">Portal</h2>
+        <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-theme-text-secondary mb-5">Student Portal</h2>
         <ul className="flex flex-col gap-3 list-none m-0 p-0">
-          {[['Features', '#features'], ['Exams & drills', '#exams'], ['Why DristiX', '#why']].map(([l, h]) => (
+          {[
+            ['How It Works', '#how-it-works'],
+            ['30+ Exams & Drills', '#exams'],
+            ['Why Insight', '#why'],
+            ['FAQ', '#faq'],
+          ].map(([l, h]) => (
             <li key={l}>
               <a href={h} className="text-sm font-semibold text-theme-text-secondary no-underline hover:text-theme-primary transition-colors">{l}</a>
             </li>
@@ -1029,27 +1048,56 @@ export const LandingFooter: React.FC<SectionProps> = ({ onSignIn }) => (
       <nav aria-label="Accessibility links">
         <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-theme-text-secondary mb-5">Accessibility</h2>
         <ul className="flex flex-col gap-3 list-none m-0 p-0">
-          {[['Colour themes', '#top'], ['Text scaling', '#top'], ['Voice commands', '#why']].map(([l, h]) => (
-            <li key={l}>
-              <a href={h} className="text-sm font-semibold text-theme-text-secondary no-underline hover:text-theme-primary transition-colors">{l}</a>
-            </li>
-          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => useExamStore.getState().setSettingsOpen(true)}
+              className="text-sm font-semibold text-theme-text-secondary hover:text-theme-primary transition-colors bg-transparent border-0 p-0 cursor-pointer text-left"
+            >
+              Themes &amp; text scaling
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => useExamStore.getState().setShortcutsOpen(true)}
+              className="text-sm font-semibold text-theme-text-secondary hover:text-theme-primary transition-colors bg-transparent border-0 p-0 cursor-pointer text-left"
+            >
+              Keyboard shortcuts
+            </button>
+          </li>
+          <li>
+            <a href="#voice-demo" className="text-sm font-semibold text-theme-text-secondary no-underline hover:text-theme-primary transition-colors">
+              Voice commands demo
+            </a>
+          </li>
         </ul>
       </nav>
 
-      {/* Sign in */}
+      {/* Sign in / Register */}
       <div>
-        <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-theme-text-secondary mb-5">Candidate</h2>
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="w-full h-11 px-4 rounded-xl font-bold text-sm text-theme-primary-text transition-all hover:scale-105 active:scale-95 shadow-md cursor-pointer"
-          style={{ background: 'var(--primary-gradient)', boxShadow: '0 4px 16px var(--primary-glow)' }}
-        >
-          Sign in
-        </button>
+        <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-theme-text-secondary mb-5">Candidate Access</h2>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="w-full h-11 px-4 rounded-xl font-bold text-sm text-theme-primary-text transition-all hover:scale-105 active:scale-95 shadow-md cursor-pointer"
+            style={{ background: 'var(--primary-gradient)', boxShadow: '0 4px 16px var(--primary-glow)' }}
+          >
+            Sign in
+          </button>
+          {onRegister && (
+            <button
+              type="button"
+              onClick={onRegister}
+              className="w-full h-10 px-4 rounded-xl border border-theme-border bg-theme-surface font-bold text-sm text-theme-text hover:border-theme-primary hover:text-theme-primary transition-all cursor-pointer"
+            >
+              Create Free Account
+            </button>
+          )}
+        </div>
         <p className="mt-3 text-xs text-theme-text-secondary font-medium leading-snug">
-          Registration is invite-only from your institution.
+          Register with Email OTP or Google Sign-In, or sign in with your institution roll number.
         </p>
       </div>
     </div>
@@ -1059,7 +1107,7 @@ export const LandingFooter: React.FC<SectionProps> = ({ onSignIn }) => (
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center border-t text-xs sm:text-sm font-medium text-theme-text-secondary"
       style={{ borderColor: 'color-mix(in srgb, var(--border-color) 25%, transparent)' }}
     >
-      <p className="m-0">© 2026 DristiX — All Rights Reserved.</p>
+      <p className="m-0">© 2026 Insight — All Rights Reserved.</p>
     </div>
   </footer>
 );

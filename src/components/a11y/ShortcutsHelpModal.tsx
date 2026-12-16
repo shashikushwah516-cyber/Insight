@@ -96,7 +96,7 @@ export const ShortcutsHelpModal: React.FC = () => {
     if (isToggleVoice) {
       e.preventDefault();
       e.stopPropagation();
-      window.dispatchEvent(new CustomEvent('dristix-toggle-voice'));
+      window.dispatchEvent(new CustomEvent('insight-toggle-voice'));
       return;
     }
 
@@ -113,7 +113,7 @@ export const ShortcutsHelpModal: React.FC = () => {
     if (isLang) {
       e.preventDefault();
       e.stopPropagation();
-      window.dispatchEvent(new CustomEvent('dristix-toggle-voice-language'));
+      window.dispatchEvent(new CustomEvent('insight-toggle-voice-language'));
       return;
     }
 
@@ -206,7 +206,7 @@ export const ShortcutsHelpModal: React.FC = () => {
 
         <div className="p-3 sm:p-6 overflow-y-auto flex-1">
           <p className="text-sm text-theme-text/80 mb-4">
-            DristiX offers 100% keyboard operational independence. All shortcuts are active globally and automatically disabled while typing in text fields.
+            Insight offers 100% keyboard operational independence. All shortcuts are active globally and automatically disabled while typing in text fields.
           </p>
 
           <table className="w-full text-left border-collapse text-xs sm:text-base">

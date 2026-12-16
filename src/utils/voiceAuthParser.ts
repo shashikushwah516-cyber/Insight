@@ -1,5 +1,5 @@
 /**
- * Parser and normalizer for voice-driven student authentication in DristiX.
+ * Parser and normalizer for voice-driven student authentication in Insight.
  * Converts spoken Hindi, English, and Hinglish transcripts into clean roll numbers, emails,
  * passwords/PINs, and authentication intents.
  *
@@ -255,7 +255,7 @@ export function normalizeSpokenDigits(text: string): string {
  * - "मेरा रोल नंबर 102 है" -> "102"
  * - "102" -> "102"
  * - "DX 102" -> "DX-102"
- * - "student@dristix.in" -> "student@dristix.in"
+ * - "student@insight.in" -> "student@insight.in"
  */
 export function extractSpokenGmail(transcript: string): string {
   if (!transcript || !transcript.trim()) return '';
@@ -290,7 +290,7 @@ export function extractSpokenGmail(transcript: string): string {
     );
 
     // In username, keep periods but compress spaces between characters
-    // e.g. "sujal . sahu 196" -> "sujal.sahu196"
+    // e.g. "alex . kumar 101" -> "alex.kumar101"
     usernamePart = usernamePart
       .replace(/\s*\.\s*/g, '.')
       .replace(/[\s\-_]+/g, '')
@@ -485,7 +485,7 @@ export interface OneShotAuthResult {
  * - "मेरा रोल नंबर 123 और पासवर्ड 12345678 है"
  * - "mera roll no 123 aur password 12345678 login karo"
  * - "roll no 101 password student123"
- * - "email rohit@dristix.edu and password student123"
+ * - "email rohit@insight.edu and password student123"
  * - "my password is 12345678 and roll no is 123" (password first)
  * - "123 and password 12345678" (direct roll without keyword)
  */
@@ -543,7 +543,7 @@ export function parseOneShotLogin(transcript: string): OneShotAuthResult | null 
   }
 
   // Case 2: Password keyword is present, but NO explicit roll keyword
-  // E.g. "123 and my password is 12345678" or "DX-102 password student123" or "rohit@dristix.edu password student123"
+  // E.g. "123 and my password is 12345678" or "DX-102 password student123" or "rohit@insight.edu password student123"
   if (passIndex !== -1) {
     const beforePass = norm.substring(0, passIndex).trim();
     const passMatch = norm.substring(passIndex).match(PASS_REGEX);

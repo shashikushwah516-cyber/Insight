@@ -266,9 +266,9 @@ export class GeminiLiveVoiceSession {
         }
       };
       if (typeof window !== 'undefined') {
-        window.addEventListener('dristix-stop-speech', handleStopSpeechEvent);
+        window.addEventListener('insight-stop-speech', handleStopSpeechEvent);
         this.unbindStopSpeech = () => {
-          window.removeEventListener('dristix-stop-speech', handleStopSpeechEvent);
+          window.removeEventListener('insight-stop-speech', handleStopSpeechEvent);
         };
       }
 
@@ -677,7 +677,7 @@ export class GeminiLiveVoiceSession {
         const examTitle = examState.currentExam?.title || '';
         const inHindi =
           voiceRecognition.getLanguageMode() === 'hi-IN' ||
-          (typeof localStorage !== 'undefined' && localStorage.getItem('dristix_voice_lang') === 'hi-IN') ||
+          (typeof localStorage !== 'undefined' && localStorage.getItem('insight_voice_lang') === 'hi-IN') ||
           isHindiPreferred();
         const dynamicPrompt = inHindi
           ? (examTitle

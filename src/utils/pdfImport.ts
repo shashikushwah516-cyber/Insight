@@ -198,7 +198,7 @@ async function extractImagesFromPage(
       }
     }
   } catch (err) {
-    console.warn('[dristix] Error extracting images from PDF page:', err);
+    console.warn('[insight] Error extracting images from PDF page:', err);
   }
 
   return extracted;

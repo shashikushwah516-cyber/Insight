@@ -106,44 +106,8 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
       credentials: 'include',
     });
   } catch {
-    // If on localhost and server is offline or unreachable:
-    const isLocal =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.localhost'));
-
-    if (path === '/auth/login' && isLocal) {
-      try {
-        const body = JSON.parse(String(init.body || '{}'));
-        const id = String(body.identifier || '').trim().toLowerCase();
-        const pw = String(body.password || '').trim();
-        if (id === 'sujalsahu196@gmail.com' && pw === '87654321') {
-          const devUser = {
-            id: 'dev_sujalsahu196',
-            name: 'Sujal Sahu',
-            email: 'sujalsahu196@gmail.com',
-            rollNumber: 'DX-2026-001',
-            role: 'STUDENT' as const,
-            accessibilityPreference: 'Screen Reader' as const,
-            emailVerified: true,
-            createdAt: new Date().toISOString(),
-          };
-          const mockResult = {
-            user: devUser,
-            tokens: {
-              accessToken: 'dev_offline_access_token_sujalsahu',
-              refreshToken: 'dev_offline_refresh_token_sujalsahu',
-              expiresIn: 3600,
-            },
-          };
-          return mockResult as unknown as T;
-        }
-      } catch {}
-    }
-
     const netErr = new Error(
-      'Unable to connect to DristiX server. Please check your internet connection or verify the server is running.'
+      'Unable to connect to Insight server. Please check your internet connection or verify the server is running.'
     ) as Error & { status?: number; code?: string };
     netErr.status = 503;
     netErr.code = 'network_error';
@@ -152,44 +116,6 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
   if (res.status === 401 && retry && (await refreshSession())) {
     return request<T>(path, init, false);
-  }
-
-  // Graceful localhost fallback when gateway times out or returns 401/502/504
-  if ((res.status === 401 || res.status === 502 || res.status === 504) && path === '/auth/login') {
-    const isLocal =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname.endsWith('.localhost'));
-
-    if (isLocal) {
-      try {
-        const body = JSON.parse(String(init.body || '{}'));
-        const id = String(body.identifier || '').trim().toLowerCase();
-        const pw = String(body.password || '').trim();
-        if (id === 'sujalsahu196@gmail.com' && pw === '87654321') {
-          const devUser = {
-            id: 'dev_sujalsahu196',
-            name: 'Sujal Sahu',
-            email: 'sujalsahu196@gmail.com',
-            rollNumber: 'DX-2026-001',
-            role: 'STUDENT' as const,
-            accessibilityPreference: 'Screen Reader' as const,
-            emailVerified: true,
-            createdAt: new Date().toISOString(),
-          };
-          const mockResult = {
-            user: devUser,
-            tokens: {
-              accessToken: 'dev_offline_access_token_sujalsahu',
-              refreshToken: 'dev_offline_refresh_token_sujalsahu',
-              expiresIn: 3600,
-            },
-          };
-          return mockResult as unknown as T;
-        }
-      } catch {}
-    }
   }
 
   return parse<T>(res);
@@ -351,7 +277,77 @@ const apiAuth: AuthDataSource = {
 
   async getProfile(): Promise<UserProfile> {
     const { user } = await request<{ user: UserProfile }>('/auth/me');
+    setStoredSessionUser(user);
     return user;
+  },
+
+  async updateProfile(input) {
+    const res = await request<{ ok: boolean; user: UserProfile; changedFields: string[] }>(
+      '/auth/profile',
+      { method: 'PATCH', body: JSON.stringify(input) }
+    );
+    setStoredSessionUser(res.user);
+    return res;
+  },
+
+  async savePreferences(prefs) {
+    const res = await request<{ ok: boolean; user: UserProfile }>('/auth/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(prefs),
+    });
+    setStoredSessionUser(res.user);
+    return res;
+  },
+
+  async sendProfileEmailOtp(newEmail, currentPassword) {
+    return request('/auth/profile/send-email-otp', {
+      method: 'POST',
+      body: JSON.stringify({ newEmail, currentPassword }),
+    });
+  },
+
+  async changeProfileEmail(newEmail, code, verificationToken) {
+    const res = await request<{ ok: boolean; user: UserProfile }>('/auth/profile/change-email', {
+      method: 'POST',
+      body: JSON.stringify({ newEmail, code, verificationToken }),
+    });
+    setStoredSessionUser(res.user);
+    return res;
+  },
+
+  async changeProfilePhone(phone, currentPassword) {
+    const res = await request<{ ok: boolean; user: UserProfile }>('/auth/profile/change-phone', {
+      method: 'POST',
+      body: JSON.stringify({ phone, currentPassword }),
+    });
+    setStoredSessionUser(res.user);
+    return res;
+  },
+
+  async changeProfilePassword(currentPassword, newPassword) {
+    const data = await request<AuthResult>('/auth/profile/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    setAccessToken(data.tokens.accessToken);
+    if (data.tokens.refreshToken) {
+      setStoredRefreshToken(data.tokens.refreshToken);
+    }
+    setStoredSessionUser(data.user);
+    return data;
+  },
+
+  async getProfileAudit() {
+    return request('/auth/profile/audit');
+  },
+
+  async deactivateAccount(currentPassword, confirmation) {
+    const res = await request<{ ok: boolean; message: string }>('/auth/profile/deactivate', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, confirmation }),
+    });
+    clearSessionTokens();
+    return res;
   },
 
   async listStudents(): Promise<UserProfile[]> {
@@ -361,6 +357,14 @@ const apiAuth: AuthDataSource = {
 
   async deleteStudent(studentId: string): Promise<void> {
     await request(`/admin/students/${studentId}`, { method: 'DELETE' });
+  },
+
+  async setStudentStatus(studentId: string, status: 'active' | 'deactivated'): Promise<UserProfile> {
+    const { student } = await request<{ student: UserProfile }>(`/admin/students/${studentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return student;
   },
 
   async requestPasswordReset(identifier: string, portal: 'student' | 'admin') {
@@ -546,14 +550,45 @@ const apiExams: ExamDataSource = {
   },
 
   async submitAttempt(attemptId, state): Promise<GradeResult> {
+    const key = state?.idempotencyKey;
+    const headers: Record<string, string> = key ? { 'Idempotency-Key': key } : {};
     const { result } = await request<{ result: GradeResult }>(
       `/attempts/${attemptId}/submit`,
       {
         method: 'POST',
+        headers,
         body: state ? JSON.stringify(state) : undefined,
       }
     );
     return result;
+  },
+
+  async reviewAttempt(attemptId: string): Promise<GradeResult> {
+    const { result } = await request<{ result: GradeResult }>(`/attempts/${attemptId}/review`);
+    return result;
+  },
+
+  async duplicateExam(examId: string): Promise<ExamSummary> {
+    const { exam } = await request<{ exam: ExamSummary }>(`/admin/exams/${examId}/duplicate`, {
+      method: 'POST',
+    });
+    return exam;
+  },
+
+  async togglePublishExam(examId: string, published: boolean): Promise<ExamSummary> {
+    const { exam } = await request<{ exam: ExamSummary }>(`/admin/exams/${examId}/publish`, {
+      method: 'PATCH',
+      body: JSON.stringify({ published }),
+    });
+    return exam;
+  },
+
+  async toggleArchiveExam(examId: string, archived: boolean): Promise<ExamSummary> {
+    const { exam } = await request<{ exam: ExamSummary }>(`/admin/exams/${examId}/archive`, {
+      method: 'PATCH',
+      body: JSON.stringify({ archived }),
+    });
+    return exam;
   },
 
   async listAttempts(): Promise<AttemptSummary[]> {
@@ -575,7 +610,7 @@ const apiExams: ExamDataSource = {
       try {
         await request(`/attempts/${encodeURIComponent(submissionId)}`, { method: 'DELETE' });
       } catch (err) {
-        console.warn('[dristix] deleteSubmission backend request failed:', err);
+        console.warn('[insight] deleteSubmission backend request failed:', err);
       }
     }
   },
@@ -587,7 +622,7 @@ const apiExams: ExamDataSource = {
       try {
         await request('/attempts', { method: 'DELETE' });
       } catch (err) {
-        console.warn('[dristix] clearStudentSubmissions backend request failed:', err);
+        console.warn('[insight] clearStudentSubmissions backend request failed:', err);
       }
     }
   },
@@ -596,7 +631,7 @@ const apiExams: ExamDataSource = {
     try {
       await request('/attempts', { method: 'DELETE' });
     } catch (err) {
-      console.warn('[dristix] clearStudentAttempts backend request failed:', err);
+      console.warn('[insight] clearStudentAttempts backend request failed:', err);
     }
   },
 
@@ -604,7 +639,7 @@ const apiExams: ExamDataSource = {
     try {
       await request(`/attempts/${encodeURIComponent(attemptId)}`, { method: 'DELETE' });
     } catch (err) {
-      console.warn('[dristix] dismissStudentAttempt backend request failed:', err);
+      console.warn('[insight] dismissStudentAttempt backend request failed:', err);
     }
   },
 
@@ -612,7 +647,7 @@ const apiExams: ExamDataSource = {
     try {
       await request('/admin/submissions?permanent=true', { method: 'DELETE' });
     } catch (err) {
-      console.warn('[dristix] clearAllSubmissions backend request failed:', err);
+      console.warn('[insight] clearAllSubmissions backend request failed:', err);
     }
   },
 
@@ -623,7 +658,7 @@ const apiExams: ExamDataSource = {
         body: JSON.stringify(payload),
       });
     } catch (err) {
-      console.warn('[dristix] submitFeedback request fallback:', err);
+      console.warn('[insight] submitFeedback request fallback:', err);
       return { ok: true, message: 'Feedback recorded locally.' };
     }
   },
@@ -680,7 +715,7 @@ const apiAi: AiDataSource = {
   },
 };
 
-const NOTIFS_STORAGE_KEY = 'dristix_notifications_store_v1';
+const NOTIFS_STORAGE_KEY = 'insight_notifications_store_v1';
 
 // Seed sample published test notifications and welcome announcement
 // so existing students always have their active tests available,
@@ -701,7 +736,7 @@ const SEED_NOTIFICATIONS: AppNotification[] = [
     },
     targetType: 'ALL_STUDENTS',
     senderRole: 'ADMIN',
-    senderName: 'DristiX Administrator',
+    senderName: 'Insight Administrator',
     createdAt: new Date('2026-03-01T00:00:00.000Z').toISOString(),
     isRead: false,
   },
@@ -720,19 +755,19 @@ const SEED_NOTIFICATIONS: AppNotification[] = [
     },
     targetType: 'ALL_STUDENTS',
     senderRole: 'ADMIN',
-    senderName: 'DristiX Administrator',
+    senderName: 'Insight Administrator',
     createdAt: new Date('2026-03-01T01:00:00.000Z').toISOString(),
     isRead: false,
   },
   {
     id: 'seed-announcement-welcome',
-    title: 'Welcome to DristiX Examination Portal',
+    title: 'Welcome to Insight Examination Portal',
     message: 'Accessible mock examinations and practice arena are now live. Screen reader navigation, high-contrast modes, and AI audio assistance are enabled for all candidates.',
     type: 'ANNOUNCEMENT',
     testDetails: null,
     targetType: 'ALL_STUDENTS',
     senderRole: 'ADMIN',
-    senderName: 'DristiX Administrator',
+    senderName: 'Insight Administrator',
     createdAt: new Date('2026-03-01T02:00:00.000Z').toISOString(),
     isRead: false,
   },
@@ -759,11 +794,11 @@ function saveStoredNotifications(notifs: AppNotification[]): void {
 }
 
 function getReadStorageKey(userId?: string): string {
-  if (userId) return `dristix_read_notifications_v1_${userId}`;
+  if (userId) return `insight_read_notifications_v1_${userId}`;
   const user = getStoredSessionUser();
-  if (user?.id) return `dristix_read_notifications_v1_${user.id}`;
-  if (user?.email) return `dristix_read_notifications_v1_${user.email.toLowerCase()}`;
-  return 'dristix_read_notifications_v1';
+  if (user?.id) return `insight_read_notifications_v1_${user.id}`;
+  if (user?.email) return `insight_read_notifications_v1_${user.email.toLowerCase()}`;
+  return 'insight_read_notifications_v1';
 }
 
 function getStoredReadIds(userId?: string): string[] {
@@ -793,9 +828,9 @@ function getStudentRegistrationTimestamp(sessionUser: UserProfile | null): numbe
   // 2. Check if this student registered anew in this browser session
   if (typeof window !== 'undefined') {
     const keysToCheck = [
-      sessionUser.id ? `dristix_user_registered_at_${sessionUser.id}` : null,
-      sessionUser.email ? `dristix_user_registered_at_${sessionUser.email.toLowerCase()}` : null,
-      sessionUser.rollNumber ? `dristix_user_registered_at_${sessionUser.rollNumber.toLowerCase()}` : null,
+      sessionUser.id ? `insight_user_registered_at_${sessionUser.id}` : null,
+      sessionUser.email ? `insight_user_registered_at_${sessionUser.email.toLowerCase()}` : null,
+      sessionUser.rollNumber ? `insight_user_registered_at_${sessionUser.rollNumber.toLowerCase()}` : null,
     ].filter(Boolean) as string[];
 
     for (const key of keysToCheck) {
@@ -922,7 +957,7 @@ const apiNotifications: NotificationDataSource = {
         testDetails: payload.testDetails || null,
         targetType: 'ALL_STUDENTS',
         senderRole: 'ADMIN',
-        senderName: 'DristiX Administrator',
+        senderName: 'Insight Administrator',
         createdAt: new Date().toISOString(),
         isRead: false,
       };

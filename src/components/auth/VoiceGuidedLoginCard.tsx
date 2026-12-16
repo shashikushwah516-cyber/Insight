@@ -146,8 +146,8 @@ export const VoiceGuidedLoginCard: React.FC<VoiceGuidedLoginCardProps> = ({
   const promptForCredentials = useCallback(() => {
     setStage('awaiting_identifier');
     const msg = isHindi
-      ? 'दृष्टि-एक्स में आपका स्वागत है। कृपया अपना पंजीकृत गूगल ईमेल (@gmail.com) और पासवर्ड बोलें।'
-      : 'Welcome to DristiX. Please speak your registered Google Mail address and password to sign in.';
+      ? 'इनसाइट में आपका स्वागत है। कृपया अपना पंजीकृत गूगल ईमेल (@gmail.com) और पासवर्ड बोलें।'
+      : 'Welcome to Insight. Please speak your registered Google Mail address and password to sign in.';
     speakGuidance(msg);
   }, [isHindi, speakGuidance]);
 

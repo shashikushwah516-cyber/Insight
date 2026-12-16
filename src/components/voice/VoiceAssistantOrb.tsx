@@ -63,7 +63,7 @@ export const VoiceAssistantOrb: React.FC = () => {
    */
   const [langMode, setLangMode] = useState<VoiceLangMode>(() => {
     if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('dristix_voice_lang') as VoiceLangMode;
+      const saved = localStorage.getItem('insight_voice_lang') as VoiceLangMode;
       if (saved === 'hi-IN' || saved === 'en-US') {
         voiceRecognition.setLanguage(saved);
         return saved;
@@ -108,9 +108,9 @@ export const VoiceAssistantOrb: React.FC = () => {
       id: 'msg-welcome',
       sender: 'assistant',
       text:
-        (typeof localStorage !== 'undefined' && localStorage.getItem('dristix_voice_lang') === 'hi-IN')
-          ? 'नमस्ते! मैं DristiX AI वॉयस असिस्टेंट हूँ। आप मुझसे हिन्दी में बात कर सकते हैं—मैं आपके सभी आदेशों का पालन करूँगा और हिन्दी में जवाब दूँगा। बोलने के लिए माइक दबाएँ या "V" दबाएँ।'
-          : 'Hello! I am the DristiX Conversational AI Voice Assistant. You can speak to me in English or Hindi—I will execute your commands and answer in English or Hindi. Tap the microphone or press "V" to speak.',
+        (typeof localStorage !== 'undefined' && localStorage.getItem('insight_voice_lang') === 'hi-IN')
+          ? 'नमस्ते! मैं इनसाइट AI वॉयस असिस्टेंट हूँ। आप मुझसे हिन्दी में बात कर सकते हैं—मैं आपके सभी आदेशों का पालन करूँगा और हिन्दी में जवाब दूँगा। बोलने के लिए माइक दबाएँ या "V" दबाएँ।'
+          : 'Hello! I am the Insight Conversational AI Voice Assistant. You can speak to me in English or Hindi—I will execute your commands and answer in English or Hindi. Tap the microphone or press "V" to speak.',
       timestamp: 0,
     },
   ]);
@@ -127,7 +127,7 @@ export const VoiceAssistantOrb: React.FC = () => {
         setLangMode(detail.lang);
       }
     };
-    window.addEventListener('dristix:language-change', handleLanguageChange);
+    window.addEventListener('insight:language-change', handleLanguageChange);
 
     // Global stop speech listener: halt any active assistant speech, abort in-flight requests, and reset state
     const handleStopSpeech = () => {
@@ -146,17 +146,17 @@ export const VoiceAssistantOrb: React.FC = () => {
       setLiveState('listening');
       setInterimTranscript('');
     };
-    window.addEventListener('dristix-stop-speech', handleStopSpeech);
+    window.addEventListener('insight-stop-speech', handleStopSpeech);
 
     const handleToggleLanguageEvent = () => {
       cycleLanguage();
     };
-    window.addEventListener('dristix-toggle-voice-language', handleToggleLanguageEvent);
+    window.addEventListener('insight-toggle-voice-language', handleToggleLanguageEvent);
 
     return () => {
-      window.removeEventListener('dristix:language-change', handleLanguageChange);
-      window.removeEventListener('dristix-stop-speech', handleStopSpeech);
-      window.removeEventListener('dristix-toggle-voice-language', handleToggleLanguageEvent);
+      window.removeEventListener('insight:language-change', handleLanguageChange);
+      window.removeEventListener('insight-stop-speech', handleStopSpeech);
+      window.removeEventListener('insight-toggle-voice-language', handleToggleLanguageEvent);
     };
   }, [isExpanded, langMode]);
 
@@ -328,7 +328,7 @@ export const VoiceAssistantOrb: React.FC = () => {
       onStateChange: (state) => {
         setLiveState(state);
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('dristix-voice-state-change', { detail: { state } }));
+          window.dispatchEvent(new CustomEvent('insight-voice-state-change', { detail: { state } }));
         }
       },
       onVolumeChange: (vol) => {
@@ -386,15 +386,15 @@ export const VoiceAssistantOrb: React.FC = () => {
     const handleGlobalToggle = () => {
       handleToggleMic();
     };
-    window.addEventListener('dristix-toggle-voice', handleGlobalToggle);
+    window.addEventListener('insight-toggle-voice', handleGlobalToggle);
 
     return () => {
       session.stop();
-      window.removeEventListener('dristix-toggle-voice', handleGlobalToggle);
+      window.removeEventListener('insight-toggle-voice', handleGlobalToggle);
     };
   }, []);
 
-  // Universal Stop Speaking & Language Switch Handler for DristiX Voice Assistant
+  // Universal Stop Speaking & Language Switch Handler for Insight Voice Assistant
   // Listens in capture phase for S, s, KeyS, Escape, or Hindi InScript keys ('े' / 'स' / 'ए')
   // Stop shortcut S operates strictly in student portal after login.
   // Also supports Alt+L or physical KeyL ('त' / 'ल') to switch language across both English and Hindi
@@ -591,7 +591,7 @@ export const VoiceAssistantOrb: React.FC = () => {
               </span>
               <div className="min-w-0">
                 <h3 className="font-bold text-xs sm:text-sm text-theme-text flex items-center gap-1.5 leading-tight truncate">
-                  <span><span className="hidden xs:inline">DristiX </span>Voice Agent</span>
+                  <span><span className="hidden xs:inline">Insight </span>Voice Agent</span>
                   <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-bold border border-emerald-500/30">
                     Live
                   </span>
@@ -752,7 +752,7 @@ export const VoiceAssistantOrb: React.FC = () => {
               )}
 
               <p className="text-[10px] text-indigo-300/80 leading-relaxed">
-                💡 <span className="font-semibold text-white">100% Voice Accuracy:</span> Even without an API key, DristiX's built-in voice engine listens to Hindi & English and speaks answers aloud with zero latency!
+                💡 <span className="font-semibold text-white">100% Voice Accuracy:</span> Even without an API key, Insight's built-in voice engine listens to Hindi & English and speaks answers aloud with zero latency!
               </p>
             </div>
           )}

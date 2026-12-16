@@ -33,10 +33,10 @@ export const Header: React.FC = () => {
     currentExam,
     returnToCatalog,
     openAnalytics,
+    openProfile,
     formattedTime,
     timeRemaining,
     examMode,
-    setExamMode,
     isPaletteOpen,
     setPaletteOpen,
     setSettingsOpen,
@@ -123,10 +123,10 @@ export const Header: React.FC = () => {
       }
     };
 
-    window.addEventListener('dristix-voice-state-change', handleVoiceStateEvent);
+    window.addEventListener('insight-voice-state-change', handleVoiceStateEvent);
     return () => {
       unsub();
-      window.removeEventListener('dristix-voice-state-change', handleVoiceStateEvent);
+      window.removeEventListener('insight-voice-state-change', handleVoiceStateEvent);
     };
   }, []);
 
@@ -155,12 +155,12 @@ export const Header: React.FC = () => {
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border-2 border-theme-border bg-theme-primary text-theme-primary-text flex items-center justify-center font-black text-xs sm:text-sm shrink-0 shadow-sm"
               aria-hidden="true"
             >
-              DX
+              IN
             </span>
             <div className="flex flex-col justify-center shrink-0">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <h1 className="text-sm sm:text-lg font-black text-theme-text leading-tight tracking-tight shrink-0 whitespace-nowrap">
-                  DristiX
+                  Insight
                 </h1>
                 {activeView === 'exam' && (
                   <span className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-extrabold bg-theme-border/50 text-theme-text border border-theme-border shrink-0 max-w-[220px] lg:max-w-[280px]">
@@ -231,39 +231,24 @@ export const Header: React.FC = () => {
             </button>
           )}
 
-          {/* Mode Switcher */}
+          {/* Authoritative Active Mode Indicator (Locked during active attempt) */}
           {activeView === 'exam' && !isSubmitted && (
             <div
-              role="radiogroup"
-              aria-label="Portal Mode"
-              className="hidden lg:flex items-center p-1 border-2 border-theme-border rounded-xl bg-theme-bg/80 ml-1 shadow-xs"
+              role="status"
+              aria-label={`Active session mode: ${examMode === 'exam' ? 'Timed Exam' : 'Practice Mode'}`}
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 border border-theme-border rounded-xl bg-theme-bg/80 ml-1 text-xs font-extrabold text-theme-text"
             >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={examMode === 'exam'}
-                onClick={() => setExamMode('exam')}
-                className={`px-2.5 py-1 text-xs font-extrabold rounded-lg flex items-center gap-1.5 transition-all ${examMode === 'exam'
-                  ? 'bg-theme-primary text-theme-primary-text shadow-xs'
-                  : 'text-theme-text hover:bg-theme-surface'
-                  }`}
-              >
-                <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Exam</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={examMode === 'practice'}
-                onClick={() => setExamMode('practice')}
-                className={`px-2.5 py-1 text-xs font-extrabold rounded-lg flex items-center gap-1.5 transition-all ${examMode === 'practice'
-                  ? 'bg-theme-primary text-theme-primary-text shadow-xs'
-                  : 'text-theme-text hover:bg-theme-surface'
-                  }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Practice</span>
-              </button>
+              {examMode === 'exam' ? (
+                <>
+                  <Award className="w-3.5 h-3.5 text-theme-primary" aria-hidden="true" />
+                  <span>Timed Exam</span>
+                </>
+              ) : (
+                <>
+                  <BookOpen className="w-3.5 h-3.5 text-theme-primary" aria-hidden="true" />
+                  <span>Practice Mode</span>
+                </>
+              )}
             </div>
           )}
 
@@ -296,11 +281,17 @@ export const Header: React.FC = () => {
               </>
             ) : (
               currentStudent && (
-                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border-2 border-theme-border bg-theme-bg text-xs shrink-0 max-w-[210px]">
-                  <User className="w-3.5 h-3.5 text-theme-primary shrink-0" aria-hidden="true" />
-                  <span className="font-bold text-theme-text truncate text-xs">
-                    {currentStudent.name.split(' ')[0]}
-                  </span>
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border-2 border-theme-border bg-theme-bg text-xs shrink-0 max-w-[240px]">
+                  <button
+                    type="button"
+                    onClick={openProfile}
+                    className="flex items-center gap-1 font-bold text-theme-text hover:text-theme-primary transition truncate"
+                    title="My Profile &amp; Edit Details"
+                    aria-label={`Open profile for ${currentStudent.name}`}
+                  >
+                    <User className="w-3.5 h-3.5 text-theme-primary shrink-0" aria-hidden="true" />
+                    <span className="truncate text-xs">{currentStudent.name.split(' ')[0]}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => void logoutStudent()}
@@ -358,14 +349,24 @@ export const Header: React.FC = () => {
         >
           {/* Current Student Profile Chip (Desktop) */}
           {currentStudent && activeView !== 'exam' && (
-            <div className="hidden md:flex items-center gap-2.5 px-3 py-1 rounded-xl border-2 border-theme-border bg-theme-bg text-xs shrink-0 shadow-xs">
-              <span className="font-bold text-theme-text flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-theme-primary" aria-hidden="true" />
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-xl border-2 border-theme-border bg-theme-bg text-xs shrink-0 shadow-xs">
+              <button
+                type="button"
+                onClick={openProfile}
+                title="My Profile &amp; Edit Personal Details"
+                aria-label={`My Profile: ${currentStudent.name} (${currentStudent.rollNumber}). Click to view or edit profile.`}
+                className={`font-bold flex items-center gap-1.5 px-1.5 py-0.5 rounded-md transition cursor-pointer ${
+                  activeView === 'profile'
+                    ? 'bg-theme-primary text-theme-primary-text'
+                    : 'text-theme-text hover:text-theme-primary'
+                }`}
+              >
+                <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{currentStudent.name}</span>
                 {fontSize <= 100 && (
-                  <span className="text-theme-text/60 font-mono text-[11px]">({currentStudent.rollNumber})</span>
+                  <span className="opacity-75 font-mono text-[11px]">({currentStudent.rollNumber})</span>
                 )}
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => void logoutStudent()}
@@ -428,7 +429,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              window.dispatchEvent(new CustomEvent('dristix-toggle-voice'));
+              window.dispatchEvent(new CustomEvent('insight-toggle-voice'));
             }}
             title={
               voiceState === 'listening'
@@ -550,18 +551,18 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => {
               soundEffects.playSelect();
-              const themes: ThemeMode[] = ['teal-cream', 'liquid-glass', 'dark', 'high-contrast'];
+              const themes: ThemeMode[] = ['arctic-blue', 'sage-green', 'lavender-calm', 'midnight-navy'];
               const idx = themes.indexOf(theme);
               const next = themes[(idx + 1) % themes.length];
               setTheme(next);
               const label =
-                next === 'teal-cream'
-                  ? 'Teal & Cream'
-                  : next === 'liquid-glass'
-                  ? 'Liquid Glass'
-                  : next === 'dark'
-                  ? 'Charcoal Dark'
-                  : 'High Contrast';
+                next === 'arctic-blue'
+                  ? 'Arctic Blue'
+                  : next === 'sage-green'
+                  ? 'Sage Green'
+                  : next === 'lavender-calm'
+                  ? 'Lavender Calm'
+                  : 'Midnight Navy';
               useAnnouncerStore
                 .getState()
                 .announce(`Theme changed to ${label}.`, 'assertive', true);
@@ -573,13 +574,17 @@ export const Header: React.FC = () => {
             <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" aria-hidden="true" />
             {fontSize <= 100 && (
               <span className="hidden xl:inline text-xs font-bold capitalize">
-                {theme === 'teal-cream'
-                  ? 'Light'
-                  : theme === 'liquid-glass'
-                  ? 'Glass'
+                {theme === 'arctic-blue'
+                  ? 'Arctic Blue'
+                  : theme === 'sage-green'
+                  ? 'Sage Green'
+                  : theme === 'lavender-calm'
+                  ? 'Lavender Calm'
+                  : theme === 'midnight-navy'
+                  ? 'Midnight Navy'
                   : theme === 'dark'
                   ? 'Dark'
-                  : 'Contrast'}
+                  : 'Light'}
               </span>
             )}
           </button>

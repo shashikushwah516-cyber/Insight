@@ -137,7 +137,7 @@ export function useGlobalShortcuts() {
         const isTyping = isUserTyping(activeEl);
         if (!isTyping || e.altKey) {
           e.preventDefault();
-          window.dispatchEvent(new CustomEvent('dristix-toggle-voice'));
+          window.dispatchEvent(new CustomEvent('insight-toggle-voice'));
           return;
         }
       }
@@ -147,7 +147,7 @@ export function useGlobalShortcuts() {
         const isTyping = isUserTyping(activeEl);
         if (!isTyping || e.altKey) {
           e.preventDefault();
-          window.dispatchEvent(new CustomEvent('dristix-toggle-voice-language'));
+          window.dispatchEvent(new CustomEvent('insight-toggle-voice-language'));
           return;
         }
       }
@@ -398,14 +398,14 @@ export function useGlobalShortcuts() {
             const seconds = store.timeRemaining % 60;
             const timeMsg = `Time remaining: ${minutes} minutes and ${seconds} seconds. Timer display: ${store.formattedTime}.`;
             useAnnouncerStore.getState().announce(timeMsg, 'assertive', true);
-            window.dispatchEvent(new CustomEvent('dristix-announce-time'));
+            window.dispatchEvent(new CustomEvent('insight-announce-time'));
             break;
           }
 
           case 'q':
             e.preventDefault();
             if (!store.isPaletteOpen) {
-              window.dispatchEvent(new CustomEvent('dristix-announce-palette'));
+              window.dispatchEvent(new CustomEvent('insight-announce-palette'));
             }
             store.setPaletteOpen(!store.isPaletteOpen);
             break;

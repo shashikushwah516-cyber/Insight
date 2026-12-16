@@ -51,7 +51,7 @@ export const useAnnouncerStore = create<AnnouncerState>((set) => ({
     set({ politeMessage: '', assertiveMessage: '' });
     speechEngine.stop();
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('dristix-stop-speech'));
+      window.dispatchEvent(new CustomEvent('insight-stop-speech'));
     }
   },
 }));

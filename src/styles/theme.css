@@ -1,51 +1,275 @@
 /* ========================================================
-   DristiX Premium Multi-Theme Design System v2.0
-   Palette: Deep Teal • Emerald • Warm Cream • Ivory • Soft Gold • Charcoal
-   ✦ NO BLUE anywhere — not in primary, accent, gradient, or glow ✦
-   WCAG 2.1 AA / AAA Compliant across all themes
+   Insight Accessible Multi-Theme Design System v4.0
+   Student Portal & Home Page: Arctic Blue, Sage Green, Lavender Calm, Midnight Navy
+   Admin Portal Preserved: insight-light & dark
+   WCAG 2.2 AA / AAA Compliant across all themes
    ======================================================== */
 
 /* --------------------------------------------------------
-   THEME 1 (DEFAULT): Teal + Cream — Premium Light Mode
-   Primary: Deep Teal #0D6E6E | Surface: Warm Ivory/Cream
-   Contrast ratio text/bg: >10:1 ✓ WCAG AAA
+   STUDENT/HOME THEME 1 (DEFAULT): Arctic Blue
+   Cool crisp ice neutral surfaces, deep ocean blue primary
    -------------------------------------------------------- */
 :root,
-:root[data-theme="teal-cream"],
-html[data-theme="teal-cream"],
-body[data-theme="teal-cream"] {
+:root[data-theme="arctic-blue"],
+html[data-theme="arctic-blue"],
+body[data-theme="arctic-blue"] {
   color-scheme: light;
-  --bg-page:              #F7F4EF;   /* Warm ivory */
-  --bg-surface:           #FFFFFF;
-  --bg-surface-elevated:  #F0ECE4;   /* Pale cream */
-  --text-primary:         #1A2E2E;   /* Deep charcoal-teal — 13.4:1 on white */
-  --text-secondary:       #3D5A5A;   /* Muted teal-slate */
-  --border-color:         #C5BFB4;   /* Warm stone */
-  --border-subtle:        #E2DDD6;
-  --focus-ring:           #B45309;   /* Warm amber gold — high contrast */
+  --bg-page:              #F2F7FC;   /* Crisp arctic ice mist */
+  --bg-surface:           #FFFFFF;   /* Pure crisp card surface */
+  --bg-surface-elevated:  #E6F0FA;   /* Cool sky elevated tint */
+  --text-primary:         #0F172A;   /* Deep slate — >16:1 on white/ice */
+  --text-secondary:       #1E3A5F;   /* Deep arctic navy — ~11:1 on white */
+  --border-color:         #B8CFE5;
+  --border-subtle:        #DCE8F5;
+  --focus-ring:           #B45309;   /* High-contrast amber gold focus ring */
   --focus-offset:         3px;
 
-  --primary:              #0D6E6E;   /* Deep teal */
-  --primary-hover:        #0A5656;
+  --primary:              #075985;   /* Deep Arctic Ocean Blue — 7.56:1 with white */
+  --primary-hover:        #0369A1;
   --primary-text:         #FFFFFF;
-  --primary-gradient:     linear-gradient(135deg, #0D6E6E 0%, #1A9A5C 100%);
-  --primary-glow:         rgba(13, 110, 110, 0.22);
+  --primary-gradient:     linear-gradient(135deg, #075985 0%, #0284C7 100%);
+  --primary-glow:         rgba(7, 89, 133, 0.18);
+  --accent-teal:          #0369A1;
 
-  --color-marked:         #92400E;   /* Amber */
+  --color-marked:         #92400E;
   --color-marked-text:    #FFFFFF;
-  --color-answered:       #14532D;   /* Forest green */
+  --color-answered:       #15803D;
   --color-answered-text:  #FFFFFF;
-  --color-unattempted:    #6B7280;
+  --color-unattempted:    #475569;
   --color-unattempted-text: #FFFFFF;
 
   --color-success:        #15803D;
   --color-danger:         #B91C1C;
   --color-warning:        #B45309;
 
-  --shadow-sm:  0 1px 2px 0 rgba(26, 46, 46, 0.06);
-  --shadow-md:  0 4px 12px -2px rgba(26, 46, 46, 0.1), 0 2px 6px -1px rgba(26, 46, 46, 0.05);
-  --shadow-lg:  0 12px 24px -4px rgba(26, 46, 46, 0.13), 0 4px 12px -2px rgba(26, 46, 46, 0.07);
-  --shadow-xl:  0 20px 32px -6px rgba(26, 46, 46, 0.16), 0 8px 16px -4px rgba(26, 46, 46, 0.09);
+  --shadow-sm:  0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-md:  0 4px 12px -2px rgba(7, 89, 133, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg:  0 10px 24px -4px rgba(7, 89, 133, 0.10), 0 4px 8px -2px rgba(15, 23, 42, 0.05);
+  --shadow-xl:  0 20px 32px -6px rgba(7, 89, 133, 0.12), 0 8px 16px -4px rgba(15, 23, 42, 0.06);
+
+  --font-scale: 1;
+}
+
+/* --------------------------------------------------------
+   STUDENT/HOME THEME 2: Sage Green
+   Restful botanical sage tint, deep forest green primary
+   -------------------------------------------------------- */
+:root[data-theme="sage-green"],
+html[data-theme="sage-green"],
+body[data-theme="sage-green"] {
+  color-scheme: light;
+  --bg-page:              #F2F6F3;   /* Soft sage mist */
+  --bg-surface:           #FFFFFF;
+  --bg-surface-elevated:  #E6EFE8;
+  --text-primary:         #12261B;   /* Deep forest ink — >14:1 */
+  --text-secondary:       #2D4A3A;   /* Muted evergreen slate — ~9.5:1 */
+  --border-color:         #B8CEBE;
+  --border-subtle:        #DCE8DF;
+  --focus-ring:           #B45309;
+  --focus-offset:         3px;
+
+  --primary:              #1B5E3F;   /* Deep Sage Forest — 7.9:1 with white */
+  --primary-hover:        #144930;
+  --primary-text:         #FFFFFF;
+  --primary-gradient:     linear-gradient(135deg, #1B5E3F 0%, #2E7D5B 100%);
+  --primary-glow:         rgba(27, 94, 63, 0.18);
+  --accent-teal:          #1B5E3F;
+
+  --color-marked:         #92400E;
+  --color-marked-text:    #FFFFFF;
+  --color-answered:       #15803D;
+  --color-answered-text:  #FFFFFF;
+  --color-unattempted:    #475569;
+  --color-unattempted-text: #FFFFFF;
+
+  --color-success:        #15803D;
+  --color-danger:         #B91C1C;
+  --color-warning:        #B45309;
+
+  --shadow-sm:  0 1px 2px 0 rgba(18, 38, 27, 0.05);
+  --shadow-md:  0 4px 12px -2px rgba(27, 94, 63, 0.08);
+  --shadow-lg:  0 10px 20px -4px rgba(27, 94, 63, 0.11);
+  --shadow-xl:  0 18px 28px -6px rgba(27, 94, 63, 0.14);
+
+  --font-scale: 1;
+}
+
+/* --------------------------------------------------------
+   STUDENT/HOME THEME 3: Lavender Calm
+   Low-glare pale lavender surfaces, deep indigo-violet primary
+   -------------------------------------------------------- */
+:root[data-theme="lavender-calm"],
+html[data-theme="lavender-calm"],
+body[data-theme="lavender-calm"] {
+  color-scheme: light;
+  --bg-page:              #F5F3FA;   /* Soft calming lavender mist */
+  --bg-surface:           #FFFFFF;
+  --bg-surface-elevated:  #ECE7F6;
+  --text-primary:         #1E1633;   /* Deep plum-ink — >14.9:1 */
+  --text-secondary:       #433466;   /* Deep muted violet — ~9.8:1 */
+  --border-color:         #C9BFE3;
+  --border-subtle:        #E3DDF3;
+  --focus-ring:           #B45309;
+  --focus-offset:         3px;
+
+  --primary:              #5B21B6;   /* Deep Calm Indigo-Violet — 8.9:1 with white */
+  --primary-hover:        #4C1D95;
+  --primary-text:         #FFFFFF;
+  --primary-gradient:     linear-gradient(135deg, #5B21B6 0%, #6D28D9 100%);
+  --primary-glow:         rgba(91, 33, 182, 0.18);
+  --accent-teal:          #5B21B6;
+
+  --color-marked:         #92400E;
+  --color-marked-text:    #FFFFFF;
+  --color-answered:       #15803D;
+  --color-answered-text:  #FFFFFF;
+  --color-unattempted:    #475569;
+  --color-unattempted-text: #FFFFFF;
+
+  --color-success:        #15803D;
+  --color-danger:         #B91C1C;
+  --color-warning:        #B45309;
+
+  --shadow-sm:  0 1px 2px 0 rgba(30, 22, 51, 0.05);
+  --shadow-md:  0 4px 12px -2px rgba(91, 33, 182, 0.08);
+  --shadow-lg:  0 10px 20px -4px rgba(91, 33, 182, 0.11);
+  --shadow-xl:  0 18px 28px -6px rgba(91, 33, 182, 0.14);
+
+  --font-scale: 1;
+}
+
+/* --------------------------------------------------------
+   STUDENT/HOME THEME 4: Midnight Navy
+   Deep midnight navy dark reading theme with bright sky accents
+   -------------------------------------------------------- */
+:root[data-theme="midnight-navy"],
+html[data-theme="midnight-navy"],
+body[data-theme="midnight-navy"] {
+  color-scheme: dark;
+  --bg-page:              #091124;   /* Deep midnight navy */
+  --bg-surface:           #111D38;   /* Elevated navy card */
+  --bg-surface-elevated:  #1A2B4C;
+  --text-primary:         #F1F5F9;   /* Crisp starlight white — 15.2:1 */
+  --text-secondary:       #CBD5E1;   /* High-contrast cool silver — 10.5:1 */
+  --border-color:         #2E4470;
+  --border-subtle:        #1F3257;
+  --focus-ring:           #FBBF24;   /* High-visibility gold focus ring */
+  --focus-offset:         3px;
+
+  --primary:              #38BDF8;   /* Bright Sky Blue — 9.5:1 with #071326 */
+  --primary-hover:        #7DD3FC;
+  --primary-text:         #071326;
+  --primary-gradient:     linear-gradient(135deg, #38BDF8 0%, #60A5FA 100%);
+  --primary-glow:         rgba(56, 189, 248, 0.30);
+  --accent-teal:          #38BDF8;
+
+  --color-marked:         #F59E0B;
+  --color-marked-text:    #000000;
+  --color-answered:       #34D399;
+  --color-answered-text:  #052016;
+  --color-unattempted:    #64748B;
+  --color-unattempted-text: #F8FAFC;
+
+  --color-success:        #34D399;
+  --color-danger:         #F87171;
+  --color-warning:        #FBBF24;
+
+  --shadow-sm:  0 1px 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md:  0 4px 14px 0 rgba(0, 0, 0, 0.55);
+  --shadow-lg:  0 12px 28px 0 rgba(0, 0, 0, 0.65);
+  --shadow-xl:  0 20px 40px 0 rgba(0, 0, 0, 0.75);
+
+  --font-scale: 1;
+}
+
+/* --------------------------------------------------------
+   ADMIN PORTAL PRESERVED LIGHT THEME: Insight Academic Light
+   (Used by Admin Portal — do not remove)
+   -------------------------------------------------------- */
+:root[data-theme="insight-light"],
+html[data-theme="insight-light"],
+body[data-theme="insight-light"] {
+  color-scheme: light;
+  --bg-page:              #F8FAFC;   /* Clean neutral slate-50 */
+  --bg-surface:           #FFFFFF;   /* Crisp white card surface */
+  --bg-surface-elevated:  #F1F5F9;   /* Subtle slate-100 header/elevated */
+  --text-primary:         #0F172A;   /* Slate-900 — 17.4:1 on white */
+  --text-secondary:       #334155;   /* Slate-700 — 10.3:1 on white */
+  --border-color:         #CBD5E1;   /* Slate-300 crisp border */
+  --border-subtle:        #E2E8F0;   /* Slate-200 */
+  --focus-ring:           #B45309;   /* High-contrast amber gold focus ring */
+  --focus-offset:         3px;
+
+  --primary:              #1E3A8A;   /* Deep Navy Blue — 10.4:1 with white text */
+  --primary-hover:        #1D4ED8;   /* Royal Blue hover */
+  --primary-text:         #FFFFFF;
+  --primary-gradient:     linear-gradient(135deg, #1E3A8A 0%, #0F766E 100%);
+  --primary-glow:         rgba(30, 58, 138, 0.16);
+  --accent-teal:          #0F766E;   /* Restrained teal accent */
+
+  --color-marked:         #92400E;   /* Amber */
+  --color-marked-text:    #FFFFFF;
+  --color-answered:       #15803D;   /* Green */
+  --color-answered-text:  #FFFFFF;
+  --color-unattempted:    #475569;   /* Slate-600 */
+  --color-unattempted-text: #FFFFFF;
+
+  --color-success:        #15803D;
+  --color-danger:         #B91C1C;
+  --color-warning:        #B45309;
+
+  --shadow-sm:  0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-md:  0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg:  0 10px 24px -4px rgba(15, 23, 42, 0.10), 0 4px 8px -2px rgba(15, 23, 42, 0.05);
+  --shadow-xl:  0 20px 32px -6px rgba(15, 23, 42, 0.12), 0 8px 16px -4px rgba(15, 23, 42, 0.06);
+
+  --font-scale: 1;
+}
+
+/* --------------------------------------------------------
+   THEME 2: Low-Glare Reading (Warm Ivory & Deep Teal)
+   Also aliased from legacy `teal-cream` for smooth compatibility
+   Contrast ratio text/bg: >13:1 ✓ WCAG AAA
+   -------------------------------------------------------- */
+:root[data-theme="low-glare"],
+html[data-theme="low-glare"],
+body[data-theme="low-glare"],
+:root[data-theme="teal-cream"],
+html[data-theme="teal-cream"],
+body[data-theme="teal-cream"] {
+  color-scheme: light;
+  --bg-page:              #F7F4EF;   /* Warm low-glare ivory */
+  --bg-surface:           #FFFEFA;
+  --bg-surface-elevated:  #EFEAE0;
+  --text-primary:         #1A2E2E;   /* Deep charcoal-teal — 13.4:1 */
+  --text-secondary:       #334E4E;   /* High-contrast muted slate */
+  --border-color:         #C2B9AA;
+  --border-subtle:        #E2DDD4;
+  --focus-ring:           #B45309;
+  --focus-offset:         3px;
+
+  --primary:              #0D6E6E;   /* Restrained deep teal */
+  --primary-hover:        #0A5656;
+  --primary-text:         #FFFFFF;
+  --primary-gradient:     linear-gradient(135deg, #0D6E6E 0%, #1E3A8A 100%);
+  --primary-glow:         rgba(13, 110, 110, 0.18);
+  --accent-teal:          #0D6E6E;
+
+  --color-marked:         #92400E;
+  --color-marked-text:    #FFFFFF;
+  --color-answered:       #14532D;
+  --color-answered-text:  #FFFFFF;
+  --color-unattempted:    #475569;
+  --color-unattempted-text: #FFFFFF;
+
+  --color-success:        #15803D;
+  --color-danger:         #B91C1C;
+  --color-warning:        #B45309;
+
+  --shadow-sm:  0 1px 2px 0 rgba(26, 46, 46, 0.05);
+  --shadow-md:  0 4px 12px -2px rgba(26, 46, 46, 0.08);
+  --shadow-lg:  0 10px 20px -4px rgba(26, 46, 46, 0.11);
+  --shadow-xl:  0 18px 28px -6px rgba(26, 46, 46, 0.14);
 
   --font-scale: 1;
 }
@@ -455,6 +679,52 @@ select:autofill {
 }
 
 /* ========================================================
+   USER ACCESSIBILITY PREFERENCES (LINE HEIGHT, SPACING, MOTION, FOCUS)
+   ======================================================== */
+
+html[data-line-height="relaxed"] body {
+  line-height: 1.68 !important;
+}
+html[data-line-height="relaxed"] p,
+html[data-line-height="relaxed"] li,
+html[data-line-height="relaxed"] label,
+html[data-line-height="relaxed"] span {
+  line-height: 1.68;
+}
+
+html[data-line-height="loose"] body {
+  line-height: 1.9 !important;
+}
+html[data-line-height="loose"] p,
+html[data-line-height="loose"] li,
+html[data-line-height="loose"] label,
+html[data-line-height="loose"] span {
+  line-height: 1.9;
+}
+
+html[data-letter-spacing="wide"] body {
+  letter-spacing: 0.025em !important;
+}
+
+html[data-letter-spacing="wider"] body {
+  letter-spacing: 0.055em !important;
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-focus-highlight="true"] *:focus-visible {
+  outline: 3px solid var(--focus-ring, #1E3A8A) !important;
+  outline-offset: 2px !important;
+}
+
+/* ========================================================
    LIQUID GLASS THEME — Special backdrop-filter surfaces
    Only active on [data-theme="liquid-glass"]
    ======================================================== */
@@ -855,6 +1125,44 @@ button[title*="Text size"] span[class*="text-"] {
   font-weight: 800 !important;
 }
 
+[data-theme="arctic-blue"] button[aria-label*="Text size"] kbd,
+[data-theme="arctic-blue"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="arctic-blue"] button[title*="Text size"] kbd,
+[data-theme="arctic-blue"] button[title*="Text size"] span[class*="text-"],
+[data-theme="insight-light"] button[aria-label*="Text size"] kbd,
+[data-theme="insight-light"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="insight-light"] button[title*="Text size"] kbd,
+[data-theme="insight-light"] button[title*="Text size"] span[class*="text-"] {
+  background-color: #FFFFFF !important;
+  color: #075985 !important;
+  border: 1px solid rgba(7, 89, 133, 0.35) !important;
+  font-weight: 800 !important;
+}
+
+[data-theme="sage-green"] button[aria-label*="Text size"] kbd,
+[data-theme="sage-green"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="sage-green"] button[title*="Text size"] kbd,
+[data-theme="sage-green"] button[title*="Text size"] span[class*="text-"] {
+  background-color: #FFFFFF !important;
+  color: #1B5E3F !important;
+  border: 1px solid rgba(27, 94, 63, 0.35) !important;
+  font-weight: 800 !important;
+}
+
+[data-theme="lavender-calm"] button[aria-label*="Text size"] kbd,
+[data-theme="lavender-calm"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="lavender-calm"] button[title*="Text size"] kbd,
+[data-theme="lavender-calm"] button[title*="Text size"] span[class*="text-"] {
+  background-color: #FFFFFF !important;
+  color: #5B21B6 !important;
+  border: 1px solid rgba(91, 33, 182, 0.35) !important;
+  font-weight: 800 !important;
+}
+
+[data-theme="low-glare"] button[aria-label*="Text size"] kbd,
+[data-theme="low-glare"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="low-glare"] button[title*="Text size"] kbd,
+[data-theme="low-glare"] button[title*="Text size"] span[class*="text-"],
 [data-theme="teal-cream"] button[aria-label*="Text size"] kbd,
 [data-theme="teal-cream"] button[aria-label*="Text size"] span[class*="text-"],
 [data-theme="teal-cream"] button[title*="Text size"] kbd,
@@ -875,6 +1183,10 @@ button[title*="Text size"] span[class*="text-"] {
   font-weight: 800 !important;
 }
 
+[data-theme="midnight-navy"] button[aria-label*="Text size"] kbd,
+[data-theme="midnight-navy"] button[aria-label*="Text size"] span[class*="text-"],
+[data-theme="midnight-navy"] button[title*="Text size"] kbd,
+[data-theme="midnight-navy"] button[title*="Text size"] span[class*="text-"],
 [data-theme="dark"] button[aria-label*="Text size"] kbd,
 [data-theme="dark"] button[aria-label*="Text size"] span[class*="text-"],
 [data-theme="dark"] button[title*="Text size"] kbd,
@@ -1075,18 +1387,31 @@ input[id^="admin-q-math"] {
   border-color: rgba(255, 255, 255, 0.45) !important;
 }
 
-/* Primary CTA buttons in Dark mode: Vivid Emerald #10B981 with dark text #071511 */
-[data-theme="dark"] .dx-btn-primary,
-.dark .dx-btn-primary {
+/* Primary CTA buttons: Charcoal Dark (Admin) keeps Emerald, Midnight Navy uses Sky Cyan gradient */
+[data-theme="dark"] .dx-btn-primary {
   background: linear-gradient(135deg, #10B981 0%, #34D399 100%) !important;
   color: #071511 !important;
   font-weight: 900 !important;
 }
 
-[data-theme="dark"] .dx-btn-primary *,
-.dark .dx-btn-primary * {
+[data-theme="dark"] .dx-btn-primary * {
   color: #071511 !important;
   stroke: #071511 !important;
+}
+
+[data-theme="midnight-navy"] .dx-btn-primary,
+[data-theme="midnight-navy"] button.dx-btn-primary,
+[data-theme="midnight-navy"] a.dx-btn-primary {
+  background: linear-gradient(135deg, #38BDF8 0%, #60A5FA 100%) !important;
+  color: #071326 !important;
+  font-weight: 900 !important;
+}
+
+[data-theme="midnight-navy"] .dx-btn-primary *,
+[data-theme="midnight-navy"] button.dx-btn-primary *,
+[data-theme="midnight-navy"] a.dx-btn-primary * {
+  color: #071326 !important;
+  stroke: #071326 !important;
 }
 
 /* Muted text in dark mode meets >= 7:1 */
@@ -1203,9 +1528,36 @@ input[id^="admin-q-math"] {
   background-color: #10B981 !important;
 }
 
+[data-theme="arctic-blue"] .dx-pulse-ring,
+[data-theme="arctic-blue"] .dx-pulse-ring + span {
+  background-color: #075985 !important;
+}
+
+[data-theme="sage-green"] .dx-pulse-ring,
+[data-theme="sage-green"] .dx-pulse-ring + span {
+  background-color: #1B5E3F !important;
+}
+
+[data-theme="lavender-calm"] .dx-pulse-ring,
+[data-theme="lavender-calm"] .dx-pulse-ring + span {
+  background-color: #5B21B6 !important;
+}
+
+[data-theme="midnight-navy"] .dx-pulse-ring,
+[data-theme="midnight-navy"] .dx-pulse-ring + span {
+  background-color: #38BDF8 !important;
+}
+
+[data-theme="insight-light"] .dx-pulse-ring,
+[data-theme="insight-light"] .dx-pulse-ring + span {
+  background-color: #1E3A8A !important;
+}
+
+[data-theme="low-glare"] .dx-pulse-ring,
+[data-theme="low-glare"] .dx-pulse-ring + span,
 [data-theme="teal-cream"] .dx-pulse-ring,
 [data-theme="teal-cream"] .dx-pulse-ring + span {
-  background-color: #0D6E6E !important;
+  background-color: #0F766E !important;
 }
 
 /* ========================================================
@@ -1289,6 +1641,12 @@ input[id^="admin-q-math"] {
 button.btn-signout,
 header .btn-signout,
 header button.btn-signout,
+[data-theme="arctic-blue"] .btn-signout,
+[data-theme="sage-green"] .btn-signout,
+[data-theme="lavender-calm"] .btn-signout,
+[data-theme="midnight-navy"] .btn-signout,
+[data-theme="insight-light"] .btn-signout,
+[data-theme="low-glare"] .btn-signout,
 [data-theme="teal-cream"] .btn-signout,
 [data-theme="liquid-glass"] .btn-signout,
 [data-theme="dark"] .btn-signout,
@@ -1304,6 +1662,12 @@ header button.btn-signout,
 button.btn-signout:hover,
 header .btn-signout:hover,
 header button.btn-signout:hover,
+[data-theme="arctic-blue"] .btn-signout:hover,
+[data-theme="sage-green"] .btn-signout:hover,
+[data-theme="lavender-calm"] .btn-signout:hover,
+[data-theme="midnight-navy"] .btn-signout:hover,
+[data-theme="insight-light"] .btn-signout:hover,
+[data-theme="low-glare"] .btn-signout:hover,
 [data-theme="teal-cream"] .btn-signout:hover,
 [data-theme="liquid-glass"] .btn-signout:hover,
 [data-theme="dark"] .btn-signout:hover,
@@ -1318,6 +1682,12 @@ header button.btn-signout:hover,
 button.btn-signout svg,
 header .btn-signout svg,
 header button.btn-signout svg,
+[data-theme="arctic-blue"] .btn-signout svg,
+[data-theme="sage-green"] .btn-signout svg,
+[data-theme="lavender-calm"] .btn-signout svg,
+[data-theme="midnight-navy"] .btn-signout svg,
+[data-theme="insight-light"] .btn-signout svg,
+[data-theme="low-glare"] .btn-signout svg,
 [data-theme="teal-cream"] .btn-signout svg,
 [data-theme="liquid-glass"] .btn-signout svg,
 [data-theme="dark"] .btn-signout svg,

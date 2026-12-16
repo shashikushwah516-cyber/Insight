@@ -3,6 +3,7 @@ import { soundEffects } from '../utils/soundEffects';
 import { useAnnouncerStore } from './useAnnouncerStore';
 import { useBootstrapStore } from '../stores/useBootstrapStore';
 import { getDataSource } from '../services/dataSource';
+import { usePreferencesStore, registerPreferencesRemoteSaver } from './usePreferencesStore';
 import { onSessionExpired, getStoredSessionUser, clearSessionTokens } from '../services/dataSource/apiToken';
 import { offlinePracticeStorage } from '../services/offlinePracticeStorage';
 import type {
@@ -13,7 +14,7 @@ import type {
 
 export const authBroadcastChannel =
   typeof window !== 'undefined' && 'BroadcastChannel' in window
-    ? new BroadcastChannel('dristix_auth_sync')
+    ? new BroadcastChannel('insight_auth_sync')
     : null;
 
 if (authBroadcastChannel) {
@@ -31,7 +32,7 @@ if (authBroadcastChannel) {
         saveStored(SUBMISSIONS_CACHE, updated);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
-            new CustomEvent('dristix:submission-updated', { detail: data.submission })
+            new CustomEvent('insight:submission-updated', { detail: data.submission })
           );
         }
       }
@@ -48,7 +49,7 @@ if (authBroadcastChannel) {
         saveStored(SUBMISSIONS_CACHE, updated);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
-            new CustomEvent('dristix:submission-deleted', { detail: { submissionId: subId } })
+            new CustomEvent('insight:submission-deleted', { detail: { submissionId: subId } })
           );
         }
       }
@@ -60,7 +61,7 @@ if (authBroadcastChannel) {
       }
     } else if (data === 'CATALOG_UPDATED' || data?.type === 'CATALOG_UPDATED') {
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix:catalog-updated', { detail: data }));
+        window.dispatchEvent(new CustomEvent('insight:catalog-updated', { detail: data }));
       }
     } else if (data?.type === 'STUDENT_DELETED') {
       const studentId = data.studentId;
@@ -83,7 +84,7 @@ if (authBroadcastChannel) {
         void useAuthStore.getState().fetchStudents();
       }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix:student-deleted', { detail: data }));
+        window.dispatchEvent(new CustomEvent('insight:student-deleted', { detail: data }));
       }
     } else if (data === 'STUDENT_REGISTERED' || data?.type === 'STUDENT_REGISTERED') {
       const newStudent = data?.student;
@@ -99,13 +100,13 @@ if (authBroadcastChannel) {
         void useAuthStore.getState().fetchStudents();
       }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix:student-registered', { detail: newStudent }));
+        window.dispatchEvent(new CustomEvent('insight:student-registered', { detail: newStudent }));
       }
     } else if (data === 'NOTIFICATION_BROADCAST' || data?.type === 'NOTIFICATION_BROADCAST') {
       const notif = data?.notification;
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
-          new CustomEvent('dristix:notification-broadcast', { detail: notif })
+          new CustomEvent('insight:notification-broadcast', { detail: notif })
         );
       }
       const currentStudent = useAuthStore.getState().currentStudent;
@@ -264,6 +265,31 @@ interface AuthState {
     verificationToken: string;
   }>;
   logoutStudent: () => Promise<void>;
+  updateProfile: (input: {
+    name?: string;
+    preferredLanguage?: 'en' | 'hi';
+    accessibilityPreference?: AccessibilityPreference | null;
+  }) => Promise<{ ok: boolean; user?: StudentProfile; message?: string }>;
+  sendProfileEmailOtp: (
+    newEmail: string,
+    currentPassword: string
+  ) => Promise<{ ok: boolean; message: string; verificationToken: string; devCode?: string }>;
+  changeProfileEmail: (
+    newEmail: string,
+    code: string,
+    verificationToken: string
+  ) => Promise<{ ok: boolean; user?: StudentProfile; message?: string }>;
+  changeProfilePhone: (
+    phone: string,
+    currentPassword: string
+  ) => Promise<{ ok: boolean; user?: StudentProfile; message?: string }>;
+  changeProfilePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; message?: string }>;
+  deactivateAccount: (
+    currentPassword: string
+  ) => Promise<{ ok: boolean; message?: string }>;
 
   // Admin Actions
   loginAdmin: (username: string, pass: string) => Promise<boolean>;
@@ -328,10 +354,10 @@ interface AuthState {
  * Submissions and students cache. Trimmed lists are cached to provide instant
  * rendering on initial mount and prevent blank dashboards/rosters during network latency.
  */
-const SUBMISSIONS_CACHE = 'dristix_submissions_cache';
-const ADMIN_SUBMISSIONS_CACHE = 'dristix_admin_submissions_cache';
-const STUDENTS_CACHE = 'dristix_students_cache';
-const ADMIN_DELETED_SUBMISSIONS_KEY = 'dristix_admin_deleted_submissions';
+const SUBMISSIONS_CACHE = 'insight_submissions_cache';
+const ADMIN_SUBMISSIONS_CACHE = 'insight_admin_submissions_cache';
+const STUDENTS_CACHE = 'insight_students_cache';
+const ADMIN_DELETED_SUBMISSIONS_KEY = 'insight_admin_deleted_submissions';
 
 export function areSubmissionsEqual(a: ExamSubmission[], b: ExamSubmission[]): boolean {
   if (a === b) return true;
@@ -382,7 +408,7 @@ if (typeof window !== 'undefined') {
         if (Array.isArray(parsed)) {
           const dedupled = deduplicateSubmissions(parsed);
           useAuthStore.setState({ submissions: dedupled });
-          window.dispatchEvent(new CustomEvent('dristix:submission-updated'));
+          window.dispatchEvent(new CustomEvent('insight:submission-updated'));
         }
       } catch { }
     } else if (event.key === STUDENTS_CACHE && event.newValue) {
@@ -390,7 +416,7 @@ if (typeof window !== 'undefined') {
         const parsed = JSON.parse(event.newValue);
         if (Array.isArray(parsed)) {
           useAuthStore.setState({ students: parsed });
-          window.dispatchEvent(new CustomEvent('dristix:student-registered'));
+          window.dispatchEvent(new CustomEvent('insight:student-registered'));
         }
       } catch { }
     }
@@ -401,8 +427,8 @@ function getInitialSubmissions(): ExamSubmission[] {
   if (typeof window === 'undefined') return [];
   try {
     const isAdmin =
-      sessionStorage.getItem('dristix_admin_auth') === 'true' ||
-      localStorage.getItem('dristix_admin_auth') === 'true';
+      sessionStorage.getItem('insight_admin_auth') === 'true' ||
+      localStorage.getItem('insight_admin_auth') === 'true';
     const cacheKey = isAdmin ? ADMIN_SUBMISSIONS_CACHE : SUBMISSIONS_CACHE;
     const raw = localStorage.getItem(cacheKey) || (isAdmin ? localStorage.getItem(SUBMISSIONS_CACHE) : null);
     if (raw) {
@@ -429,7 +455,7 @@ function getInitialStudents(): StudentProfile[] {
   return [];
 }
 
-const ADMIN_CLEARED_ALL_KEY = 'dristix_admin_cleared_all';
+const ADMIN_CLEARED_ALL_KEY = 'insight_admin_cleared_all';
 
 export function getAdminClearedAllTimestamp(): number | null {
   if (typeof window === 'undefined') return null;
@@ -483,7 +509,7 @@ export function addAdminDeletedSubmissionIds(ids: string[]): void {
 export function getStudentClearedTimestamp(studentKey: string): number | null {
   if (typeof window === 'undefined' || !studentKey) return null;
   try {
-    const raw = localStorage.getItem(`dristix_student_cleared_${studentKey.trim().toLowerCase()}`);
+    const raw = localStorage.getItem(`insight_student_cleared_${studentKey.trim().toLowerCase()}`);
     return raw ? Number(raw) : null;
   } catch {
     return null;
@@ -493,14 +519,14 @@ export function getStudentClearedTimestamp(studentKey: string): number | null {
 export function setStudentClearedTimestamp(studentKey: string, timestamp: number): void {
   if (typeof window === 'undefined' || !studentKey) return;
   try {
-    localStorage.setItem(`dristix_student_cleared_${studentKey.trim().toLowerCase()}`, String(timestamp));
+    localStorage.setItem(`insight_student_cleared_${studentKey.trim().toLowerCase()}`, String(timestamp));
   } catch { }
 }
 
 export function getStudentDismissedIds(studentKey: string): Set<string> {
   if (typeof window === 'undefined' || !studentKey) return new Set();
   try {
-    const raw = localStorage.getItem(`dristix_student_dismissed_${studentKey.trim().toLowerCase()}`);
+    const raw = localStorage.getItem(`insight_student_dismissed_${studentKey.trim().toLowerCase()}`);
     return raw ? new Set(JSON.parse(raw)) : new Set();
   } catch {
     return new Set();
@@ -512,7 +538,7 @@ export function addStudentDismissedId(studentKey: string, id: string): void {
   try {
     const set = getStudentDismissedIds(studentKey);
     set.add(id);
-    localStorage.setItem(`dristix_student_dismissed_${studentKey.trim().toLowerCase()}`, JSON.stringify([...set]));
+    localStorage.setItem(`insight_student_dismissed_${studentKey.trim().toLowerCase()}`, JSON.stringify([...set]));
   } catch { }
 }
 
@@ -594,6 +620,25 @@ const saveStored = <T>(key: string, value: T): void => {
   }
 };
 
+function reconcileStudentPreferences(user: UserProfile | null | undefined): void {
+  if (!user || user.role === 'ADMIN') {
+    registerPreferencesRemoteSaver(null);
+    return;
+  }
+  const serverPrefs = user.accessibilityPreferences;
+  if (serverPrefs && Object.keys(serverPrefs).length > 0) {
+    usePreferencesStore.getState().syncFromServer(serverPrefs);
+  } else {
+    const localPrefs = usePreferencesStore.getState().toRemotePayload();
+    void getDataSource()
+      .auth.savePreferences(localPrefs)
+      .catch(() => undefined);
+  }
+  registerPreferencesRemoteSaver(async (prefs) => {
+    await getDataSource().auth.savePreferences(prefs);
+  });
+}
+
 export const useAuthStore = create<AuthState>((set, get) => {
   // Nothing is read from localStorage any more.
   //
@@ -604,8 +649,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
   // API call 401'd — the app looked signed in but was not.
   const initialAdminAuth =
     (typeof window !== 'undefined' &&
-      (sessionStorage.getItem('dristix_admin_auth') === 'true' ||
-        localStorage.getItem('dristix_admin_auth') === 'true')) ||
+      (sessionStorage.getItem('insight_admin_auth') === 'true' ||
+        localStorage.getItem('insight_admin_auth') === 'true')) ||
     false;
 
   const storedUser = getStoredSessionUser();
@@ -631,7 +676,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
      * Applies a session resolved by the bootstrap flow, or clears it on sign
      * out. This is the only way `currentStudent` is set from outside.
      */
-    setSession: (user: StudentProfile | null) => set({ currentStudent: user }),
+    setSession: (user: StudentProfile | null) => {
+      set({ currentStudent: user });
+      if (user) {
+        reconcileStudentPreferences(user);
+      } else {
+        registerPreferencesRemoteSaver(null);
+      }
+    },
 
     loginStudent: async (identifier: string, pass: string) => {
       try {
@@ -641,9 +693,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
           localStorage.removeItem(SUBMISSIONS_CACHE);
         }
         set({ currentStudent: user, isAdminAuthenticated: false, submissions: [] });
-        sessionStorage.removeItem('dristix_admin_auth');
+        reconcileStudentPreferences(user);
+        sessionStorage.removeItem('insight_admin_auth');
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('dristix_admin_auth');
+          localStorage.removeItem('insight_admin_auth');
         }
         authBroadcastChannel?.postMessage('LOGIN');
         // Synchronize fresh authoritative test attempts for this candidate from the backend
@@ -688,16 +741,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
       // Record registration timestamp so newly registered candidate starts with empty inbox
       const regTimestamp = user.createdAt || new Date().toISOString();
       if (typeof window !== 'undefined') {
-        if (user.id) localStorage.setItem(`dristix_user_registered_at_${user.id}`, regTimestamp);
-        if (user.email) localStorage.setItem(`dristix_user_registered_at_${user.email.toLowerCase()}`, regTimestamp);
-        if (user.rollNumber) localStorage.setItem(`dristix_user_registered_at_${user.rollNumber.toLowerCase()}`, regTimestamp);
+        if (user.id) localStorage.setItem(`insight_user_registered_at_${user.id}`, regTimestamp);
+        if (user.email) localStorage.setItem(`insight_user_registered_at_${user.email.toLowerCase()}`, regTimestamp);
+        if (user.rollNumber) localStorage.setItem(`insight_user_registered_at_${user.rollNumber.toLowerCase()}`, regTimestamp);
       }
 
       const studentProfile = { ...user, createdAt: regTimestamp };
       set({ currentStudent: studentProfile, isAdminAuthenticated: false });
-      sessionStorage.removeItem('dristix_admin_auth');
+      reconcileStudentPreferences(studentProfile);
+      sessionStorage.removeItem('insight_admin_auth');
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('dristix_admin_auth');
+        localStorage.removeItem('insight_admin_auth');
       }
       authBroadcastChannel?.postMessage('LOGIN');
       try {
@@ -709,7 +763,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       } catch { }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
-          new CustomEvent('dristix:student-registered', { detail: studentProfile })
+          new CustomEvent('insight:student-registered', { detail: studentProfile })
         );
       }
       // Keep the roster fresh so admin views and the demo list stay accurate.
@@ -728,7 +782,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       soundEffects.playSuccess();
       useAnnouncerStore
         .getState()
-        .announce(`Registration successful! Welcome to DristiX, ${user.name}.`, 'assertive', true);
+        .announce(`Registration successful! Welcome to Insight, ${user.name}.`, 'assertive', true);
       return true;
     } catch (err: any) {
       useAnnouncerStore
@@ -757,9 +811,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
       // Clearing local state matters more than the server round trip.
     }
     clearSessionTokens();
-    sessionStorage.removeItem('dristix_admin_auth');
+    registerPreferencesRemoteSaver(null);
+    sessionStorage.removeItem('insight_admin_auth');
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('dristix_admin_auth');
+      localStorage.removeItem('insight_admin_auth');
       localStorage.removeItem(SUBMISSIONS_CACHE);
     }
     set({ currentStudent: null, submissions: [], students: [] });
@@ -768,15 +823,84 @@ export const useAuthStore = create<AuthState>((set, get) => {
     useAnnouncerStore.getState().announce('Signed out of student account.', 'polite', true);
   },
 
+  updateProfile: async (input) => {
+    try {
+      const res = await getDataSource().auth.updateProfile(input);
+      const updated = res.user as StudentProfile;
+      set({ currentStudent: updated });
+      authBroadcastChannel?.postMessage('LOGIN');
+      soundEffects.playSuccess();
+      useAnnouncerStore.getState().announce('Your profile details have been saved.', 'assertive', true);
+      return { ok: true, user: updated };
+    } catch (err: any) {
+      const msg = err?.message || 'Could not update profile.';
+      useAnnouncerStore.getState().announce(msg, 'assertive', true);
+      return { ok: false, message: msg };
+    }
+  },
+
+  sendProfileEmailOtp: async (newEmail, currentPassword) => {
+    return getDataSource().auth.sendProfileEmailOtp(newEmail, currentPassword);
+  },
+
+  changeProfileEmail: async (newEmail, code, verificationToken) => {
+    try {
+      const res = await getDataSource().auth.changeProfileEmail(newEmail, code, verificationToken);
+      const updated = res.user as StudentProfile;
+      set({ currentStudent: updated });
+      authBroadcastChannel?.postMessage('LOGIN');
+      soundEffects.playSuccess();
+      return { ok: true, user: updated };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Could not update email address.' };
+    }
+  },
+
+  changeProfilePhone: async (phone, currentPassword) => {
+    try {
+      const res = await getDataSource().auth.changeProfilePhone(phone, currentPassword);
+      const updated = res.user as StudentProfile;
+      set({ currentStudent: updated });
+      authBroadcastChannel?.postMessage('LOGIN');
+      soundEffects.playSuccess();
+      return { ok: true, user: updated };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Could not update phone number.' };
+    }
+  },
+
+  changeProfilePassword: async (currentPassword, newPassword) => {
+    try {
+      const res = await getDataSource().auth.changeProfilePassword(currentPassword, newPassword);
+      set({ currentStudent: res.user as StudentProfile });
+      soundEffects.playSuccess();
+      return { ok: true, message: 'Password updated successfully.' };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Could not update password.' };
+    }
+  },
+
+  deactivateAccount: async (currentPassword) => {
+    try {
+      const res = await getDataSource().auth.deactivateAccount(currentPassword, 'DEACTIVATE');
+      registerPreferencesRemoteSaver(null);
+      set({ currentStudent: null, submissions: [], students: [] });
+      authBroadcastChannel?.postMessage('LOGOUT');
+      return { ok: true, message: res.message };
+    } catch (err: any) {
+      return { ok: false, message: err?.message || 'Could not deactivate account.' };
+    }
+  },
+
   loginAdmin: async (username: string, pass: string) => {
     try {
       await getDataSource().auth.adminLogin(username, pass);
       if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('dristix_admin_tab');
+        sessionStorage.removeItem('insight_admin_tab');
       }
-      sessionStorage.setItem('dristix_admin_auth', 'true');
+      sessionStorage.setItem('insight_admin_auth', 'true');
       if (typeof window !== 'undefined') {
-        localStorage.setItem('dristix_admin_auth', 'true');
+        localStorage.setItem('insight_admin_auth', 'true');
       }
       const adminSubs = getInitialSubmissions();
       set({
@@ -795,7 +919,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       soundEffects.playSuccess();
       useAnnouncerStore
         .getState()
-        .announce('Admin authentication successful. Welcome to DristiX Admin Studio.', 'assertive', true);
+        .announce('Admin authentication successful. Welcome to Insight Admin Studio.', 'assertive', true);
       return true;
     } catch {
       useAnnouncerStore
@@ -807,10 +931,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
   logoutAdmin: () => {
     clearSessionTokens();
-    sessionStorage.removeItem('dristix_admin_auth');
+    registerPreferencesRemoteSaver(null);
+    sessionStorage.removeItem('insight_admin_auth');
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('dristix_admin_auth');
-      sessionStorage.removeItem('dristix_admin_tab');
+      localStorage.removeItem('insight_admin_auth');
+      sessionStorage.removeItem('insight_admin_tab');
     }
     try {
       void getDataSource().auth.logout();
@@ -833,7 +958,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           set({ students });
         }
       } catch (err) {
-        console.error('[dristix] fetchStudents error', err);
+        console.error('[insight] fetchStudents error', err);
       } finally {
         inFlightFetchStudents = null;
       }
@@ -879,14 +1004,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
         authBroadcastChannel?.postMessage({ type: 'SUBMISSION_DELETED', timestamp: Date.now() });
       } catch { }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix:submission-updated'));
+        window.dispatchEvent(new CustomEvent('insight:submission-updated'));
       }
 
       soundEffects.playSuccess();
       useAnnouncerStore.getState().announce('Student account successfully removed.', 'assertive', true);
       return true;
     } catch (err) {
-      console.error('[dristix] deleteStudent error', err);
+      console.error('[insight] deleteStudent error', err);
       useAnnouncerStore.getState().announce('Could not delete student account.', 'assertive', true);
       return false;
     }
@@ -1028,7 +1153,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
       } catch (err) {
         // Keep whatever we already have; a failed refresh is not worth a disruptive empty state.
-        console.warn('[dristix] syncSubmissions background sync failed:', err);
+        console.warn('[insight] syncSubmissions background sync failed:', err);
         set({ isSubmissionsLoading: false });
       } finally {
         inFlightSyncSubmissions = null;
@@ -1077,7 +1202,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:submission-updated', { detail: newSub })
+        new CustomEvent('insight:submission-updated', { detail: newSub })
       );
     }
   },
@@ -1108,7 +1233,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:submission-deleted', { detail: { submissionId } })
+        new CustomEvent('insight:submission-deleted', { detail: { submissionId } })
       );
     }
 
@@ -1142,7 +1267,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:student-history-cleared', { detail: { studentKey: key, clearedAt: now } })
+        new CustomEvent('insight:student-history-cleared', { detail: { studentKey: key, clearedAt: now } })
       );
     }
 
@@ -1172,7 +1297,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:student-history-cleared', { detail: { studentKey: key, submissionId } })
+        new CustomEvent('insight:student-history-cleared', { detail: { studentKey: key, submissionId } })
       );
     }
 
@@ -1202,7 +1327,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     try {
       await (getDataSource().exams as any).clearAllSubmissions?.();
     } catch (err) {
-      console.warn('[dristix] clearAllSubmissions error:', err);
+      console.warn('[insight] clearAllSubmissions error:', err);
     }
 
     set({ submissions: [] });
@@ -1221,7 +1346,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:submission-cleared', { detail: { timestamp: now } })
+        new CustomEvent('insight:submission-cleared', { detail: { timestamp: now } })
       );
     }
 

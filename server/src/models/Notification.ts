@@ -50,7 +50,7 @@ const notificationSchema = new Schema(
     },
     senderName: {
       type: String,
-      default: 'DristiX Administration',
+      default: 'Insight Administration',
     },
   },
   { timestamps: true }

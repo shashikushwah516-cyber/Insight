@@ -1,5 +1,5 @@
 /**
- * Types shared by the DristiX frontend and the Node.js backend.
+ * Types shared by the Insight frontend and the Node.js backend.
  *
  * This file is the security contract. The single most important type here is
  * `PublicQuestion` â€” it deliberately has NO `correctOption` and NO
@@ -13,6 +13,40 @@
 /* ------------------------------------------------------------------ */
 
 export type ExamDifficulty = 'Easy' | 'Moderate' | 'Challenging';
+
+export type ThemeId =
+  | 'arctic-blue'
+  | 'sage-green'
+  | 'lavender-calm'
+  | 'midnight-navy'
+  | 'insight-light'
+  | 'teal-cream'
+  | 'low-glare'
+  | 'liquid-glass'
+  | 'dark'
+  | 'high-contrast';
+
+export type TextScale = 100 | 125 | 150 | 175 | 200;
+
+export interface UserAccessibilityPreferences {
+  theme?: ThemeId;
+  fontSize?: TextScale;
+  lineHeight?: 'normal' | 'relaxed' | 'loose';
+  letterSpacing?: 'normal' | 'wide' | 'wider';
+  dyslexicFont?: boolean;
+  reducedMotion?: boolean;
+  focusHighlight?: boolean;
+  ttsEnabled?: boolean;
+  ttsRate?: number;
+  ttsPitch?: number;
+  ttsVoice?: string;
+  autoReadOnNavigate?: boolean;
+  soundEffectsEnabled?: boolean;
+  audioFeedbackEnabled?: boolean;
+  earconsEnabled?: boolean;
+  hapticEnabled?: boolean;
+  acousticStagingEnabled?: boolean;
+}
 
 /**
  * A question as the frontend model declares it.
@@ -89,6 +123,22 @@ export interface QuestionItem {
   correctOption?: number;
   explanation?: string;
   hint?: string;
+  marks?: number;
+  negativeMarks?: number;
+  topic?: string;
+  difficulty?: ExamDifficulty;
+  language?: string;
+  chartSummary?: string;
+  asOfDate?: string;
+  needsReview?: boolean;
+}
+
+export interface AccessibilityMetadata {
+  hasDiagrams?: boolean;
+  hasMath?: boolean;
+  screenReaderVerified?: boolean;
+  languages?: string[];
+  altTextComplete?: boolean;
 }
 
 export interface Exam {
@@ -102,10 +152,17 @@ export interface Exam {
   negativeMarking: string;
   difficulty: ExamDifficulty;
   sections: string[];
+  instructions?: string[];
+  published?: boolean;
+  archived?: boolean;
+  version?: number;
+  isPractice?: boolean;
+  showExplanationsAfterSubmit?: boolean;
+  accessibilityMetadata?: AccessibilityMetadata;
 
   /**
    * How many questions the exam holds. The catalog listing shows this, and the
-   * browser is not sent the questions themselves â€” so `questions` is empty
+   * browser is not sent the questions themselves — so `questions` is empty
    * there and this count is the only thing available.
    */
   questionCount: number;
@@ -135,11 +192,26 @@ export interface UserProfile {
   name: string;
   email: string;
   rollNumber: string;
+  phone?: string | null;
+  preferredLanguage?: 'en' | 'hi';
   role: UserRole;
+  status?: 'active' | 'deactivated';
   accessibilityPreference: AccessibilityPreference | null;
+  accessibilityPreferences?: UserAccessibilityPreferences | null;
   isGoogleAuthenticated?: boolean;
   emailVerified?: boolean;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProfileChangeAuditEntry {
+  id: string;
+  actorId: string;
+  actorRole: UserRole;
+  action: string;
+  changedFields: string[];
+  summary?: string;
+  createdAt: string;
 }
 
 export type NotificationType = 'TEST_PUBLISHED' | 'CUSTOM' | 'ANNOUNCEMENT' | 'SYSTEM';
@@ -206,6 +278,13 @@ export interface PublicQuestion {
   diagramAiExplanation?: AiDiagramExplanation;
   graph?: QuestionGraph;
   options: QuestionOption[];
+  marks?: number;
+  negativeMarks?: number;
+  topic?: string;
+  difficulty?: ExamDifficulty;
+  language?: string;
+  chartSummary?: string;
+  asOfDate?: string;
   /**
    * Practice mode only, and only when the attempt mode is 'practice'.
    * Never populated in 'exam' mode.
@@ -248,6 +327,13 @@ export interface ExamSummary {
   difficulty: string;
   sections: string[];
   questionCount: number;
+  instructions?: string[];
+  published?: boolean;
+  archived?: boolean;
+  version?: number;
+  isPractice?: boolean;
+  showExplanationsAfterSubmit?: boolean;
+  accessibilityMetadata?: AccessibilityMetadata;
 }
 
 /* ------------------------------------------------------------------ */
@@ -331,13 +417,16 @@ export interface GradeResult {
   unattemptedCount: number;
   markedCount: number;
   scorePercentage: number;
+  accuracy?: number;
   totalScore: number;
   maxScore: number;
+  timeTakenSeconds?: number;
+  showExplanations?: boolean;
   sectionDiagnostics: SectionDiagnostic[];
   verbalSummary: string[];
   weakAreas: string[];
   strongAreas: string[];
-  /** Answer key â€” safe to send now, the attempt is over. */
+  /** Answer key — safe to send now, the attempt is over (explanations omitted if disabled). */
   questions: GradedQuestion[];
 }
 
@@ -394,7 +483,7 @@ export interface ApiError {
 }
 
 /**
- * Retained for callers that branch on it. DristiX now ships a single data
+ * Retained for callers that branch on it. Insight now ships a single data
  * source (the API), so this always resolves to 'api' at runtime.
  */
 export type DataSourceMode = 'api';

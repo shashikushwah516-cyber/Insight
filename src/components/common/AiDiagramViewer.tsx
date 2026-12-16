@@ -56,7 +56,7 @@ export const AiDiagramViewer: React.FC<AiDiagramViewerProps> = ({ question, clas
           }
         })
         .catch((err) => {
-          console.warn('[dristix] Background diagram pre-fetch error:', err);
+          console.warn('[insight] Background diagram pre-fetch error:', err);
         });
       return () => {
         active = false;
@@ -74,11 +74,11 @@ export const AiDiagramViewer: React.FC<AiDiagramViewerProps> = ({ question, clas
     const handleCloseDiagram = () => {
       setIsModalOpen(false);
     };
-    window.addEventListener('dristix:open-diagram-explainer', handleOpenDiagram);
-    window.addEventListener('dristix:close-diagram-explainer', handleCloseDiagram);
+    window.addEventListener('insight:open-diagram-explainer', handleOpenDiagram);
+    window.addEventListener('insight:close-diagram-explainer', handleCloseDiagram);
     return () => {
-      window.removeEventListener('dristix:open-diagram-explainer', handleOpenDiagram);
-      window.removeEventListener('dristix:close-diagram-explainer', handleCloseDiagram);
+      window.removeEventListener('insight:open-diagram-explainer', handleOpenDiagram);
+      window.removeEventListener('insight:close-diagram-explainer', handleCloseDiagram);
     };
   }, [diagramUrl, diagramDescription]);
 

@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$dir = 'C:\SHIVAM UI WORK\DristiX\test-fixtures'
+$dir = 'C:\SHIVAM UI WORK\Insight\test-fixtures'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $path = Join-Path $dir 'sample-questions.docx'
 if (Test-Path $path) { Remove-Item $path -Force }

@@ -4,7 +4,7 @@ import { useAnnouncerStore } from '../store/useAnnouncerStore';
 export type ScrollDirection = 'up' | 'down' | 'top' | 'bottom';
 
 /**
- * Universal Smooth Scrolling Helper for DristiX AI Voice Assistant.
+ * Universal Smooth Scrolling Helper for Insight AI Voice Assistant.
  * Supports scrolling the viewport or any actively open modal dialog.
  */
 export function performScroll(direction: ScrollDirection, isHindi: boolean = false): {

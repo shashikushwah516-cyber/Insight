@@ -606,6 +606,8 @@ function normalizePhonetics(raw: string): string {
   return text;
 }
 
+let pendingVoiceOption: { questionId: string; optNum: number; timestamp: number } | null = null;
+
 /**
  * Execute command against a single normalized transcript
  */
@@ -663,8 +665,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
   // ==========================================
   if (detectedLangSwitch === 'unsupported' || isOtherLanguageRequested(rawTranscript)) {
     const refusalReply = isHindi
-      ? 'DristiX AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
-      : 'DristiX AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
+      ? 'Insight AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
+      : 'Insight AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
     return makeReply('UNSUPPORTED_LANGUAGE', refusalReply, 'Refused Unsupported Language');
   }
 
@@ -716,7 +718,7 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
       const q = context.currentQuestion;
       const dResult = explainDiagram(q || {}, isHindi);
       if (q?.diagramUrl || q?.diagramAiExplanation) {
-        window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+        window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
         void examStore.explainCurrentDiagram(true);
       }
       const prefix = isHindi ? 'भाषा बदलकर हिंदी कर दी गई है। ' : 'Language switched to English. ';
@@ -789,8 +791,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
       const examsCount = context.availableExams.length;
       const drillsCount = context.availableDrills.length;
       const reply = isHindi
-        ? `भाषा बदलकर हिंदी कर दी गई है। DristiX अभ्यर्थी पोर्टल में आपका स्वागत है। आपके लिए ${examsCount} मुख्य मॉक टेस्ट और ${drillsCount} अभ्यास ड्रिल उपलब्ध हैं। शुरू करने के लिए "मॉक टेस्ट लिस्ट" या "परीक्षा शुरू करो" बोलें।`
-        : `Language switched to English. Welcome to the DristiX candidate portal. You have ${examsCount} comprehensive mock tests and ${drillsCount} practice drills available. Say "List available exams" or "Start exam" to begin.`;
+        ? `भाषा बदलकर हिंदी कर दी गई है। Insight अभ्यर्थी पोर्टल में आपका स्वागत है। आपके लिए ${examsCount} मुख्य मॉक टेस्ट और ${drillsCount} अभ्यास ड्रिल उपलब्ध हैं। शुरू करने के लिए "मॉक टेस्ट लिस्ट" या "परीक्षा शुरू करो" बोलें।`
+        : `Language switched to English. Welcome to the Insight candidate portal. You have ${examsCount} comprehensive mock tests and ${drillsCount} practice drills available. Say "List available exams" or "Start exam" to begin.`;
       return makeReply('LANGUAGE_CONVERSION', reply, isHindi ? 'Switched to Hindi' : 'Switched to English');
     }
 
@@ -821,7 +823,7 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
 
   if (isCloseDiagram && context.activeView === 'exam') {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('dristix:close-diagram-explainer'));
+      window.dispatchEvent(new CustomEvent('insight:close-diagram-explainer'));
     }
     const reply = isHindi
       ? 'डायग्राम विंडो बंद कर दी गई है। आप पुनः प्रश्न पर आ गए हैं।'
@@ -879,7 +881,7 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     } else if (q?.diagramAiExplanation || q?.diagramDescription || q?.diagramUrl) {
       const dResult = explainDiagram(q, isHindi);
       if (typeof window !== 'undefined' && (q.diagramUrl || q.diagramAiExplanation || q.diagramDescription)) {
-        window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+        window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
       }
       return makeReply('EXPLAIN_DIAGRAM', dResult.speech, 'Explained Visual Diagram');
     } else {
@@ -910,7 +912,7 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     const q = context.currentQuestion;
     const dResult = explainDiagram(q || {}, isHindi);
     if (typeof window !== 'undefined' && (q?.diagramUrl || q?.diagramAiExplanation || q?.diagramDescription)) {
-      window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+      window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
     }
     return makeReply('EXPLAIN_DIAGRAM', dResult.speech, 'Explained Visual Diagram');
   }
@@ -1035,14 +1037,25 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
 
   if (isFinalSubmit) {
     if (context.activeView === 'exam' && !examStore.isSubmitted) {
-      speechEngine.stop();
-      examStore.setSubmitModalOpen(false);
-      soundEffects.playSuccess();
-      void examStore.submitExam();
-      const reply = isHindi
-        ? 'फाइनल सबमिशन कन्फर्म हो गया है। आपकी परीक्षा सबमिट की जा रही है...'
-        : 'Final submission confirmed. Submitting your examination now...';
-      return makeReply('FINAL_SUBMIT', reply, 'Final Submitted Exam');
+      if (examStore.isSubmitModalOpen) {
+        speechEngine.stop();
+        examStore.setSubmitModalOpen(false);
+        soundEffects.playSuccess();
+        void examStore.submitExam();
+        const reply = isHindi
+          ? 'फाइनल सबमिशन कन्फर्म हो गया है। आपकी परीक्षा सबमिट की जा रही है...'
+          : 'Final submission confirmed. Submitting your examination now...';
+        return makeReply('FINAL_SUBMIT', reply, 'Final Submitted Exam');
+      } else {
+        examStore.setSubmitModalOpen(true);
+        soundEffects.playTimerAlert();
+        const total = examStore.questions.length;
+        const attempted = Object.keys(examStore.selectedOptions).length;
+        const reply = isHindi
+          ? `परीक्षा सबमिट करने से पहले पुष्टि आवश्यक है। आपने ${total} में से ${attempted} प्रश्नों के उत्तर दिए हैं। सबमिट करने के लिए "हाँ, सबमिट करो" बोलें, या जारी रखने के लिए "कैंसल" बोलें।`
+          : `Confirmation required before submitting. You have answered ${attempted} of ${total} questions. Say "Yes, final submit" to submit, or "Cancel" to return to the exam.`;
+        return makeReply('SUBMIT_CONFIRM_REQUIRED', reply, 'Opened Submit Confirmation');
+      }
     }
   }
 
@@ -1394,7 +1407,7 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
 
     if (targetCat) {
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix-filter-category', { detail: { category: targetCat } }));
+        window.dispatchEvent(new CustomEvent('insight-filter-category', { detail: { category: targetCat } }));
       }
       soundEffects.playSelect();
       const reply = isHindi
@@ -1549,11 +1562,11 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     soundEffects.playNavigate();
     const reply = isHindi
       ? (name
-        ? `नमस्ते ${name}, आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
-        : 'आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
+        ? `नमस्ते ${name}, आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
+        : 'आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
       : (name
-        ? `Goodbye ${name}, you have been successfully signed out of DristiX. Have a wonderful day!`
-        : 'You have been successfully signed out of DristiX. Have a wonderful day!');
+        ? `Goodbye ${name}, you have been successfully signed out of Insight. Have a wonderful day!`
+        : 'You have been successfully signed out of Insight. Have a wonderful day!');
     return makeReply('SIGN_OUT', reply, 'Signed out of account');
   }
 
@@ -1700,6 +1713,12 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     const fontSize = usePreferencesStore.getState().fontSize;
 
     const themeDisplayNames: Record<string, { en: string; hi: string }> = {
+      'arctic-blue': { en: 'Arctic Blue', hi: 'आर्कटिक ब्लू' },
+      'sage-green': { en: 'Sage Green', hi: 'सेज ग्रीन' },
+      'lavender-calm': { en: 'Lavender Calm', hi: 'लैवेंडर काम' },
+      'midnight-navy': { en: 'Midnight Navy', hi: 'मिडनाइट नेवी' },
+      'insight-light': { en: 'Insight Academic Light', hi: 'इनसाइट लाइट' },
+      'low-glare': { en: 'Low-Glare Reading', hi: 'लो-ग्लेयर रीडिंग' },
       'teal-cream': { en: 'Teal & Cream (Ivory)', hi: 'टील एंड क्रीम' },
       'high-contrast': { en: 'High Contrast Black & Yellow', hi: 'हाई कंट्रास्ट ब्लैक एंड येलो' },
       'dark': { en: 'Deep Charcoal Dark', hi: 'डीप चारकोल डार्क' },
@@ -1728,8 +1747,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     const examHighlightsHin = exams.slice(0, 4).map((e, i) => `${i + 1}. ${e.title} (${e.durationMinutes} मिनट, ${e.questionCount} प्रश्न, ${e.difficulty} स्तर)`).join(', ');
 
     const reply = isHindi
-      ? `डैशबोर्ड ओवरव्यू: आप दृष्टिएक्स परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
-      : `Dashboard Overview: You are on the DristiX Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
+      ? `डैशबोर्ड ओवरव्यू: आप इनसाइट परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
+      : `Dashboard Overview: You are on the Insight Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
 
     return makeReply('DASHBOARD_OVERVIEW', reply, 'Announced Comprehensive Dashboard Overview');
   }
@@ -1957,18 +1976,18 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     ));
 
   if (isHighContrast) {
-    usePreferencesStore.getState().setTheme('high-contrast');
+    usePreferencesStore.getState().setTheme('midnight-navy');
     soundEffects.playSelect();
     const reply = isHindi
-      ? 'हाई कंट्रास्ट थीम लागू कर दी गई है। बैकग्राउंड गहरा काला और टेक्स्ट ब्राइट यलो हो गया है।'
-      : 'High Contrast theme has been applied with pure black background and electric yellow text.';
-    return makeReply('SELECT_THEME', reply, 'Applied High Contrast Theme');
+      ? 'मिडनाइट नेवी थीम लागू कर दी गई है।'
+      : 'Midnight Navy high-contrast dark theme has been applied.';
+    return makeReply('SELECT_THEME', reply, 'Applied Midnight Navy Theme');
   }
 
-  // 3c. Dark Theme Selection
+  // 3c. Dark / Midnight Navy Theme Selection
   const isDarkTheme =
     !isHighContrast &&
-    (rawLower.includes('dark') || rawLower.includes('डार्क') || rawLower.includes('night mode') || rawLower.includes('नाइट मोड') || rawLower.includes('काला थीम')) &&
+    (rawLower.includes('midnight') || rawLower.includes('navy') || rawLower.includes('dark') || rawLower.includes('डार्क') || rawLower.includes('night mode') || rawLower.includes('नाइट मोड') || rawLower.includes('काला थीम')) &&
     (
       rawLower.includes('theme') ||
       rawLower.includes('थीम') ||
@@ -1983,17 +2002,17 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     );
 
   if (isDarkTheme) {
-    usePreferencesStore.getState().setTheme('dark');
+    usePreferencesStore.getState().setTheme('midnight-navy');
     soundEffects.playSelect();
     const reply = isHindi
-      ? 'डार्क थीम लागू कर दी गई है। चारकोल बैकग्राउंड और एमराल्ड ग्रीन एक्सेंट सेट हो गए हैं।'
-      : 'Charcoal Dark theme has been applied with emerald green accents.';
-    return makeReply('SELECT_THEME', reply, 'Applied Dark Theme');
+      ? 'मिडनाइट नेवी डार्क थीम लागू कर दी गई है।'
+      : 'Midnight Navy theme has been applied with deep navy background and bright sky accents.';
+    return makeReply('SELECT_THEME', reply, 'Applied Midnight Navy Theme');
   }
 
-  // 3d. Teal & Cream Theme Selection
-  const isTealCream =
-    (rawLower.includes('teal') || rawLower.includes('cream') || rawLower.includes('ivory') || rawLower.includes('light') || rawLower.includes('लाइट') || rawLower.includes('क्रीम') || rawLower.includes('टील')) &&
+  // 3d. Arctic Blue / Sage Green Theme Selection
+  const isLightStudentTheme =
+    (rawLower.includes('arctic') || rawLower.includes('blue') || rawLower.includes('sage') || rawLower.includes('green') || rawLower.includes('teal') || rawLower.includes('cream') || rawLower.includes('light') || rawLower.includes('लाइट')) &&
     (
       rawLower.includes('theme') ||
       rawLower.includes('थीम') ||
@@ -2007,18 +2026,22 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
       rawLower.includes('chuno')
     );
 
-  if (isTealCream) {
-    usePreferencesStore.getState().setTheme('teal-cream');
+  if (isLightStudentTheme) {
+    const nextTheme = (rawLower.includes('sage') || rawLower.includes('green') || rawLower.includes('teal') || rawLower.includes('cream'))
+      ? 'sage-green'
+      : 'arctic-blue';
+    usePreferencesStore.getState().setTheme(nextTheme);
     soundEffects.playSelect();
+    const label = nextTheme === 'sage-green' ? 'Sage Green' : 'Arctic Blue';
     const reply = isHindi
-      ? 'टील एंड क्रीम थीम लागू कर दी गई है। वॉर्म आइवरी बैकग्राउंड और गहरा टील सेट हो गया है।'
-      : 'Teal & Cream theme has been applied with warm ivory background and deep teal accents.';
-    return makeReply('SELECT_THEME', reply, 'Applied Teal & Cream Theme');
+      ? `${label} थीम लागू कर दी गई है।`
+      : `${label} theme has been applied.`;
+    return makeReply('SELECT_THEME', reply, `Applied ${label} Theme`);
   }
 
-  // 3e. Liquid Glass Theme Selection
-  const isLiquidGlass =
-    (rawLower.includes('glass') || rawLower.includes('liquid') || rawLower.includes('purple') || rawLower.includes('frosted') || rawLower.includes('ग्लास') || rawLower.includes('लिक्विड')) &&
+  // 3e. Lavender Calm Theme Selection
+  const isLavenderCalm =
+    (rawLower.includes('lavender') || rawLower.includes('calm') || rawLower.includes('purple') || rawLower.includes('violet') || rawLower.includes('लैवेंडर')) &&
     (
       rawLower.includes('theme') ||
       rawLower.includes('थीम') ||
@@ -2032,13 +2055,13 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
       rawLower.includes('chuno')
     );
 
-  if (isLiquidGlass) {
-    usePreferencesStore.getState().setTheme('liquid-glass');
+  if (isLavenderCalm) {
+    usePreferencesStore.getState().setTheme('lavender-calm');
     soundEffects.playSelect();
     const reply = isHindi
-      ? 'लिक्विड ग्लास थीम लागू कर दी गई है। फ्रॉस्टेड पर्पल क्रिस्टल सतह सेट हो गई है।'
-      : 'Liquid Glass theme has been applied with frosted amethyst crystal surfaces.';
-    return makeReply('SELECT_THEME', reply, 'Applied Liquid Glass Theme');
+      ? 'लैवेंडर काम थीम लागू कर दी गई है।'
+      : 'Lavender Calm theme has been applied with soft lavender reading surfaces.';
+    return makeReply('SELECT_THEME', reply, 'Applied Lavender Calm Theme');
   }
 
   // 3f. Font Scaling Adjustment
@@ -2556,6 +2579,47 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     /(?:विकल्प|ऑप्शन|उत्तर)\s*(?:4|चार|चौथा)/i.test(rawLower) ||
     /^(?:चौथा|चार|4)$/.test(rawLower.trim());
 
+  // Confirm or cancel a pending voice option selection
+  if (
+    context.activeView === 'exam' &&
+    !examStore.isSubmitModalOpen &&
+    pendingVoiceOption &&
+    Date.now() - pendingVoiceOption.timestamp < 25000
+  ) {
+    const { questions, currentIndex } = useExamStore.getState();
+    const activeQ = questions[currentIndex];
+    if (activeQ && activeQ.id === pendingVoiceOption.questionId) {
+      const wantsConfirm =
+        /^(?:yes|confirm|lock|ok|okay|select|haan|han|pkka|pakka|हाँ|हां|कन्फर्म|पक्का|ठीक\s*है)/i.test(rawLower.trim()) ||
+        rawLower.includes('confirm option') ||
+        rawLower.includes('yes confirm') ||
+        rawLower.includes('haan confirm');
+      const wantsCancel =
+        /^(?:no|cancel|nahi|nahin|mat|wrong|गलत|नहीं|कैंसल|रद्द)/i.test(rawLower.trim());
+
+      if (wantsCancel) {
+        pendingVoiceOption = null;
+        const reply = isHindi
+          ? 'विकल्प चयन रद्द कर दिया गया है। कोई विकल्प बदला नहीं गया।'
+          : 'Selection cancelled. No answer was changed.';
+        return makeReply('CANCEL_OPTION_CONFIRM', reply, 'Cancelled Voice Option Confirmation');
+      }
+
+      if (wantsConfirm) {
+        const confirmedOpt = pendingVoiceOption.optNum;
+        pendingVoiceOption = null;
+        examStore.selectOption(confirmedOpt, { announce: false });
+        const selection = describeOptionSelection(activeQ, confirmedOpt);
+        const reply = isHindi
+          ? `${selection} पुष्टि हो गई है। आगे बढ़ने के लिए "अगला प्रश्न" बोलें।`
+          : `${selection} Confirmed. Say "Next question" to continue.`;
+        return makeReply('SELECT_OPTION', reply, `Confirmed Option ${confirmedOpt}`);
+      }
+    } else {
+      pendingVoiceOption = null;
+    }
+  }
+
   if (isOpt1 || isOpt2 || isOpt3 || isOpt4) {
     if (context.activeView !== 'exam') {
       const reply = isHindi
@@ -2569,11 +2633,41 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     else if (isOpt3) optNum = 3;
     else if (isOpt2) optNum = 2;
 
+    const { questions, currentIndex } = useExamStore.getState();
+    const activeQ = questions[currentIndex];
+    const hasExplicitConfirmWord =
+      rawLower.includes('confirm') ||
+      rawLower.includes('lock') ||
+      rawLower.includes('पक्का') ||
+      rawLower.includes('कन्फर्म');
+    const isRepeatSamePending =
+      Boolean(
+        pendingVoiceOption &&
+          activeQ &&
+          pendingVoiceOption.questionId === activeQ.id &&
+          pendingVoiceOption.optNum === optNum &&
+          Date.now() - pendingVoiceOption.timestamp < 25000
+      );
+
+    if (!hasExplicitConfirmWord && !isRepeatSamePending && activeQ) {
+      pendingVoiceOption = {
+        questionId: activeQ.id,
+        optNum,
+        timestamp: Date.now(),
+      };
+      const optText = activeQ.options?.[optNum - 1] || `Option ${optNum}`;
+      const reply = isHindi
+        ? `क्या आप विकल्प ${optNum} (${optText}) चुनना चाहते हैं? पुष्टि करने के लिए "हाँ, कन्फर्म करो" या फिर से "विकल्प ${optNum}" बोलें, या रद्द करने के लिए "नहीं" कहें।`
+        : `Confirm selection: Option ${optNum} (${optText}). Say "Yes, confirm" or repeat "Option ${optNum}" to select it, or say "Cancel".`;
+      return makeReply('SELECT_OPTION_CONFIRM_REQUIRED', reply, `Awaiting Confirmation for Option ${optNum}`);
+    }
+
+    pendingVoiceOption = null;
     examStore.selectOption(optNum, { announce: false });
     // One message, carrying the option's own words: "Option 3 selected
     // successfully" alone leaves a candidate working without sight unable to
     // tell which answer actually went on the record.
-    const { questions, currentIndex, selectedOptions } = useExamStore.getState();
+    const { selectedOptions } = useExamStore.getState();
     const total = questions.length;
     const answeredCount = Object.keys(selectedOptions).length;
     const isLastQuestion = currentIndex >= total - 1;
@@ -2590,13 +2684,6 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
         guidance = ` यह अंतिम प्रश्न है (${total} में से ${total})। टेस्ट समाप्त करने के लिए "सबमिट एग्जाम" बोलें, या समीक्षा के लिए "पिछला प्रश्न" कहें।`;
       }
     } else {
-      if (allAnswered) {
-        guidance = ` All ${total} questions have been answered. Say "Submit exam" to finish and submit your test, or "Read question" to review.`;
-      } else if (isLastQuestion) {
-        guidance = ` This is the last question (${total} of ${total}). Say "Submit exam" to finish and submit your test, or "Previous question" or "Read question" to review.`;
-      }
-    }
-    if (!isHindi) {
       if (allAnswered) {
         guidance = ` All ${total} questions have been answered. Say "Submit exam" to finish and submit your test, or "Read question" to review.`;
       } else if (isLastQuestion) {
@@ -3572,11 +3659,11 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
       const isPractice = context.portalTab === 'practice';
       const reply = isHindi
         ? (isPractice
-          ? `आप अभी दृष्टिएक्स प्रैक्टिस एरिना डैशबोर्ड पर हैं। यहाँ संकेत और समाधान के साथ कुल ${context.availableDrills.length} अभ्यास उपलब्ध हैं।`
-          : `आप अभी दृष्टिएक्स मॉक टेस्ट श्रृंखला कैटलॉग पर हैं। यहाँ कुल ${context.availableExams.length} मॉक परीक्षाएं उपलब्ध हैं। शुरू करने के लिए टेस्ट का नाम बोलें।`)
+          ? `आप अभी इनसाइट प्रैक्टिस एरिना डैशबोर्ड पर हैं। यहाँ संकेत और समाधान के साथ कुल ${context.availableDrills.length} अभ्यास उपलब्ध हैं।`
+          : `आप अभी इनसाइट मॉक टेस्ट श्रृंखला कैटलॉग पर हैं। यहाँ कुल ${context.availableExams.length} मॉक परीक्षाएं उपलब्ध हैं। शुरू करने के लिए टेस्ट का नाम बोलें।`)
         : (isPractice
-          ? `You are currently on the DristiX Practice Arena & Skill Drills dashboard. There are ${context.availableDrills.length} practice drills available with hints and solutions.`
-          : `You are currently on the DristiX Examination & Mock Test Series catalog. There are ${context.availableExams.length} full-length mock exams available. Say "Start SSC CGL" or "Start Exam 1" to begin.`);
+          ? `You are currently on the Insight Practice Arena & Skill Drills dashboard. There are ${context.availableDrills.length} practice drills available with hints and solutions.`
+          : `You are currently on the Insight Examination & Mock Test Series catalog. There are ${context.availableExams.length} full-length mock exams available. Say "Start SSC CGL" or "Start Exam 1" to begin.`);
       return makeReply('EXPLAIN_PAGE', reply, 'Explained Catalog Page');
     } else if (context.activeView === 'exam') {
       const q = context.currentQuestion;
@@ -3619,8 +3706,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     rawLower.includes('हाय')
   ) {
     const reply = isHindi
-      ? `नमस्ते ${context.studentName}! मैं दृष्टिएक्स का वॉइस असिस्टेंट हूँ। मैं टेस्ट शुरू करने, प्रश्न पढ़ने और विकल्प चुनने में आपकी सहायता कर सकता हूँ। मैं आपकी क्या मदद करूँ?`
-      : `Hello ${context.studentName}! I am the DristiX Conversational AI Voice Assistant. I can list available exams, start tests, read questions, and select options on your command. How can I help you?`;
+      ? `नमस्ते ${context.studentName}! मैं इनसाइट का वॉइस असिस्टेंट हूँ। मैं टेस्ट शुरू करने, प्रश्न पढ़ने और विकल्प चुनने में आपकी सहायता कर सकता हूँ। मैं आपकी क्या मदद करूँ?`
+      : `Hello ${context.studentName}! I am the Insight Conversational AI Voice Assistant. I can list available exams, start tests, read questions, and select options on your command. How can I help you?`;
     return makeReply('GREETING', reply);
   }
 
@@ -3631,8 +3718,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     rawLower.includes('who are you')
   ) {
     const reply = isHindi
-      ? 'मैं दृष्टिएक्स सुगम्य एआई सहायक हूँ, जो दृष्टिबाधित और प्रतियोगी परीक्षा के छात्रों के लिए आवाज़ से टेस्ट देने में मदद करता है।'
-      : 'I am the DristiX Accessible AI Assistant, built specifically for visually impaired and competitive exam candidates to conduct tests and assist hands-free with voice commands.';
+      ? 'मैं इनसाइट सुगम्य एआई सहायक हूँ, जो दृष्टिबाधित और प्रतियोगी परीक्षा के छात्रों के लिए आवाज़ से टेस्ट देने में मदद करता है।'
+      : 'I am the Insight Accessible AI Assistant, built specifically for visually impaired and competitive exam candidates to conduct tests and assist hands-free with voice commands.';
     return makeReply('IDENTITY', reply);
   }
 
@@ -3671,8 +3758,8 @@ function executeCommand(rawTranscript: string, shouldAnnounce = true): CommandPr
     rawLower.includes('suvidha')
   ) {
     const reply = isHindi
-      ? `मैं दृष्टिएक्स पर आपके पूरे टेस्ट का संचालन कर सकता हूँ। आप "मॉक टेस्ट लिस्ट बताओ", "एसएससी सीजीएल शुरू करो", "प्रश्न पढ़ो", "विकल्प 1 चुनो", "अगला सवाल", "समय बताओ" या "थीम बदलो" बोल सकते हैं।`
-      : `I can fully guide and operate your tests on DristiX hands-free. You can say "List available exams", "Start SSC CGL", "Read question", "Select Option 1", "Next question", "Check timer", or "Change theme".`;
+      ? `मैं इनसाइट पर आपके पूरे टेस्ट का संचालन कर सकता हूँ। आप "मॉक टेस्ट लिस्ट बताओ", "एसएससी सीजीएल शुरू करो", "प्रश्न पढ़ो", "विकल्प 1 चुनो", "अगला सवाल", "समय बताओ" या "थीम बदलो" बोल सकते हैं।`
+      : `I can fully guide and operate your tests on Insight hands-free. You can say "List available exams", "Start SSC CGL", "Read question", "Select Option 1", "Next question", "Check timer", or "Change theme".`;
     return makeReply('CAPABILITIES', reply);
   }
 

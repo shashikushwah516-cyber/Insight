@@ -1,5 +1,5 @@
 {
-  "name": "dristix",
+  "name": "insight",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,7 +14,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "db:seed": "npm --prefix server run db:seed",
-    "db:shell": "mongosh mongodb://127.0.0.1:27017/dristix"
+    "db:shell": "mongosh mongodb://127.0.0.1:27017/insight"
   },
   "dependencies": {
     "axe-core": "^4.13.0",

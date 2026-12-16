@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { usePreferencesStore } from './store/usePreferencesStore';
+import { usePreferencesStore, STUDENT_THEMES, mapToStudentTheme } from './store/usePreferencesStore';
 import { useExamStore } from './store/useExamStore';
 import { useAnnouncerStore } from './store/useAnnouncerStore';
 import { useAuthStore } from './store/useAuthStore';
@@ -27,6 +27,7 @@ import { LandingPage } from './components/landing/LandingPage';
 import { AdminLogin } from './components/admin/AdminLogin';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { StudentAnalyticsView } from './components/analytics/StudentAnalyticsView';
+import { StudentProfileView } from './components/profile/StudentProfileView';
 import { VoiceAssistantOrb } from './components/voice/VoiceAssistantOrb';
 import { useBootstrapStore } from './stores/useBootstrapStore';
 import { getDataSource } from './services/dataSource';
@@ -96,7 +97,7 @@ const ZoomResetFloatingPill: React.FC = () => {
 
 export const App: React.FC = () => {
   useNetworkStatus();
-  const { applyToDOM } = usePreferencesStore();
+  const { applyToDOM, theme, setTheme } = usePreferencesStore();
   const {
     activeView,
     currentExam,
@@ -111,6 +112,13 @@ export const App: React.FC = () => {
   const bootstrapError = useBootstrapStore((s) => s.error);
   const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
   const workerRef = useRef<Worker | null>(null);
+
+  useEffect(() => {
+    if (currentRoute.startsWith('/admin')) return;
+    if (!STUDENT_THEMES.includes(theme)) {
+      setTheme(mapToStudentTheme(theme));
+    }
+  }, [currentRoute, theme, setTheme]);
 
   // Check for email reset link parameters: ?resetToken=...&email=...
   const [resetTokenFromUrl, setResetTokenFromUrl] = useState<string | null>(null);
@@ -188,18 +196,18 @@ export const App: React.FC = () => {
   // API it covers the network round trip and renders an announced loading state.
   useEffect(() => {
     // One-time cleanup of state written by pre-backend builds. A stale
-    // `dristix_current_student` used to make the app render as signed in while
+    // `insight_current_student` used to make the app render as signed in while
     // the server had no session, so every request 401'd behind a convincing
     // looking portal. It is no longer read, but removing it stops old copies
     // from confusing anyone inspecting storage.
     try {
       for (const key of [
-        'dristix_current_student',
-        'dristix_students',
-        'dristix_submissions',
-        'dristix_exams',
-        'dristix_practice_drills',
-        'dristix_attempts_local',
+        'insight_current_student',
+        'insight_students',
+        'insight_submissions',
+        'insight_exams',
+        'insight_practice_drills',
+        'insight_attempts_local',
       ]) {
         localStorage.removeItem(key);
       }
@@ -246,18 +254,18 @@ export const App: React.FC = () => {
       void useAuthStore.getState().syncSubmissions();
     };
 
-    window.addEventListener('dristix:catalog-updated', handleCatalogRefresh);
-    window.addEventListener('dristix:notification-broadcast', handleCatalogRefresh);
-    window.addEventListener('dristix:submission-updated', handleSubmissionsRefresh);
-    window.addEventListener('dristix:submission-deleted', handleSubmissionsRefresh);
-    window.addEventListener('dristix:submission-cleared', handleSubmissionsRefresh);
+    window.addEventListener('insight:catalog-updated', handleCatalogRefresh);
+    window.addEventListener('insight:notification-broadcast', handleCatalogRefresh);
+    window.addEventListener('insight:submission-updated', handleSubmissionsRefresh);
+    window.addEventListener('insight:submission-deleted', handleSubmissionsRefresh);
+    window.addEventListener('insight:submission-cleared', handleSubmissionsRefresh);
 
     return () => {
-      window.removeEventListener('dristix:catalog-updated', handleCatalogRefresh);
-      window.removeEventListener('dristix:notification-broadcast', handleCatalogRefresh);
-      window.removeEventListener('dristix:submission-updated', handleSubmissionsRefresh);
-      window.removeEventListener('dristix:submission-deleted', handleSubmissionsRefresh);
-      window.removeEventListener('dristix:submission-cleared', handleSubmissionsRefresh);
+      window.removeEventListener('insight:catalog-updated', handleCatalogRefresh);
+      window.removeEventListener('insight:notification-broadcast', handleCatalogRefresh);
+      window.removeEventListener('insight:submission-updated', handleSubmissionsRefresh);
+      window.removeEventListener('insight:submission-deleted', handleSubmissionsRefresh);
+      window.removeEventListener('insight:submission-cleared', handleSubmissionsRefresh);
     };
   }, []);
 
@@ -298,7 +306,7 @@ export const App: React.FC = () => {
       workerRef.current = worker;
 
       worker.onerror = (err) => {
-        console.warn('[DristiX] Timer worker error, starting in-memory fallback timer:', err);
+        console.warn('[Insight] Timer worker error, starting in-memory fallback timer:', err);
         startFallback();
       };
 
@@ -339,7 +347,7 @@ export const App: React.FC = () => {
         }
       };
     } catch (err) {
-      console.warn('[DristiX] Timer worker unavailable, using fallback interval:', err);
+      console.warn('[Insight] Timer worker unavailable, using fallback interval:', err);
       startFallback();
     }
 
@@ -496,12 +504,12 @@ export const App: React.FC = () => {
       if (window.location.pathname.startsWith('/admin')) {
         useAnnouncerStore
           .getState()
-          .announce('Welcome to DristiX Administrator Studio.', 'polite', false);
+          .announce('Welcome to Insight Administrator Studio.', 'polite', false);
       } else {
         useAnnouncerStore
           .getState()
           .announce(
-            'Welcome to DristiX Accessible Online Examination Platform.',
+            'Welcome to Insight Accessible Online Examination Platform.',
             'polite',
             false
           );
@@ -523,7 +531,7 @@ export const App: React.FC = () => {
             aria-hidden="true"
             className="w-12 h-12 mx-auto rounded-full border-4 border-theme-border border-t-theme-primary animate-spin"
           />
-          <p className="text-lg font-bold">Loading DristiX</p>
+          <p className="text-lg font-bold">Loading Insight</p>
           <p className="text-xs sm:text-sm text-theme-text-secondary whitespace-nowrap">
             Preparing your accessible examination portal. This will only take a moment.
           </p>
@@ -541,11 +549,11 @@ export const App: React.FC = () => {
           className="max-w-lg space-y-4 border-2 border-theme-danger rounded-xl p-6 bg-theme-surface"
         >
           <h1 className="text-xl font-black text-theme-danger">
-            Could not reach the DristiX server
+            Could not reach the Insight server
           </h1>
           <p className="text-base">{bootstrapError}</p>
           <p className="text-sm text-theme-text-secondary">
-            Please ensure the DristiX backend server is running (<code>npm run dev:api</code> or <code>npm run dev:all</code>) and MongoDB is reachable.
+            Please ensure the Insight backend server is running (<code>npm run dev:api</code> or <code>npm run dev:all</code>) and MongoDB is reachable.
           </p>
           <button
             type="button"
@@ -609,10 +617,10 @@ export const App: React.FC = () => {
             <div className="max-w-7xl mx-auto flex justify-between items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-full border-2 border-theme-border bg-theme-primary text-theme-primary-text flex items-center justify-center font-black text-sm">
-                  DX
+                  IN
                 </span>
                 <div>
-                  <h1 className="text-base sm:text-lg font-bold text-theme-text leading-tight truncate">DristiX</h1>
+                  <h1 className="text-base sm:text-lg font-bold text-theme-text leading-tight truncate">Insight</h1>
                   <p className="text-xs text-theme-text-secondary hidden sm:block truncate">Accessible Online Examination Platform</p>
                 </div>
               </div>
@@ -686,7 +694,9 @@ export const App: React.FC = () => {
 
       {/* Primary Content Container: Catalog Dashboard vs Active Exam vs Diagnostic Report vs Analytics */}
       <div id="main-content" className={`flex-1 min-w-0 max-w-full overflow-x-clip ${activeView === 'exam' && !isSubmitted ? 'pb-24 lg:pb-4' : 'pb-20 lg:pb-16'}`}>
-        {activeView === 'analytics' ? (
+        {activeView === 'profile' ? (
+          <StudentProfileView onReturnToCatalog={returnToCatalog} />
+        ) : activeView === 'analytics' ? (
           <StudentAnalyticsView onReturnToCatalog={returnToCatalog} />
         ) : activeView === 'catalog' ? (
           <ExamCatalogScreen />

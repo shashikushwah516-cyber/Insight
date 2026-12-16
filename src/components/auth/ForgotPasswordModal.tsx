@@ -134,13 +134,16 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
     try {
       const res = await requestPasswordReset(identifier.trim(), portal);
       if (res.ok || res.success) {
-        const targetEmail = res.email || res.maskedEmail || '';
+        const targetEmail = res.email || res.maskedEmail || (identifier.includes('@') ? identifier.trim() : '');
         setResolvedEmail(targetEmail);
-        setMaskedEmail(res.maskedEmail || targetEmail);
+        setMaskedEmail(res.maskedEmail || targetEmail || 'your registered email');
         setStep('VERIFY_CODE');
         setResendCooldown(60);
         soundEffects.playSuccess();
-        announce(`Password reset instructions dispatched to ${targetEmail}. Please check your Gmail or email inbox.`, 'assertive');
+        announce(
+          res.message || 'If an account matches, password reset instructions have been dispatched to your registered email.',
+          'assertive'
+        );
         setTimeout(() => codeInputRef.current?.focus(), 150);
       } else {
         setErrorMessage(res.message || 'Could not send verification email.');
@@ -308,7 +311,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                 : 'Reset Your Password'}
             </h2>
             <p className="text-xs sm:text-sm text-theme-text/75 font-medium truncate">
-              {isPortalAdmin ? 'DristiX Administrator Access' : 'DristiX Candidate Portal'}
+              {isPortalAdmin ? 'Insight Administrator Access' : 'Insight Candidate Portal'}
             </p>
           </div>
         </div>

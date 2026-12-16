@@ -74,12 +74,52 @@ export interface AuthDataSource {
   /** Resolves the current session on boot, or null when signed out. */
   restoreSession(): Promise<AuthResult | null>;
   getProfile(): Promise<UserProfile>;
+  updateProfile(input: {
+    name?: string;
+    preferredLanguage?: 'en' | 'hi';
+    accessibilityPreference?: string | null;
+    accessibilityPreferences?: import('../../../shared/types').UserAccessibilityPreferences;
+  }): Promise<{ ok: boolean; user: UserProfile; changedFields: string[] }>;
+  savePreferences(
+    prefs: import('../../../shared/types').UserAccessibilityPreferences
+  ): Promise<{ ok: boolean; user: UserProfile }>;
+  sendProfileEmailOtp(
+    newEmail: string,
+    currentPassword: string
+  ): Promise<{
+    ok: boolean;
+    message: string;
+    verificationToken: string;
+    isDevFallback?: boolean;
+    devCode?: string;
+  }>;
+  changeProfileEmail(
+    newEmail: string,
+    code: string,
+    verificationToken: string
+  ): Promise<{ ok: boolean; user: UserProfile }>;
+  changeProfilePhone(
+    phone: string,
+    currentPassword: string
+  ): Promise<{ ok: boolean; user: UserProfile }>;
+  changeProfilePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<AuthResult>;
+  getProfileAudit(): Promise<{
+    entries: import('../../../shared/types').ProfileChangeAuditEntry[];
+  }>;
+  deactivateAccount(
+    currentPassword: string,
+    confirmation: 'DEACTIVATE'
+  ): Promise<{ ok: boolean; message: string }>;
   /**
    * The student roster. Admin-only on the server; in offline mode it reads the
    * locally seeded profiles.
    */
   listStudents(): Promise<UserProfile[]>;
   deleteStudent(studentId: string): Promise<void>;
+  setStudentStatus?(studentId: string, status: 'active' | 'deactivated'): Promise<UserProfile>;
   requestPasswordReset(identifier: string, portal: 'student' | 'admin'): Promise<{
     ok: boolean;
     success?: boolean;
@@ -138,8 +178,13 @@ export interface ExamDataSource {
       selectedOptions?: Record<string, number>;
       markedForReview?: Record<string, boolean>;
       visitedQuestions?: Record<string, boolean>;
+      idempotencyKey?: string;
     }
   ): Promise<GradeResult>;
+  reviewAttempt?(attemptId: string): Promise<GradeResult>;
+  duplicateExam?(examId: string): Promise<ExamSummary>;
+  togglePublishExam?(examId: string, published: boolean): Promise<ExamSummary>;
+  toggleArchiveExam?(examId: string, archived: boolean): Promise<ExamSummary>;
   listAttempts(): Promise<AttemptSummary[]>;
   /**
    * Every student's attempts. Admin-only on the server; the offline

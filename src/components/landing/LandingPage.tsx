@@ -3,7 +3,7 @@
  *  DIRECTION CONTRACT — public landing surface (`/`)
  *
  *  1. THESIS
- *     DristiX is the exam platform where the interface speaks first.
+ *     Insight is the exam platform where the interface speaks first.
  *
  *  2. SURFACE + PALETTE
  *     Inherited, not invented: `theme-*` tokens from src/styles/theme.css.
@@ -61,9 +61,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onRegister }
       <StatsBand />
       <WhyChoose />
       <FaqSection />
-      <ClosingCta onSignIn={onSignIn} />
+      <ClosingCta onSignIn={onSignIn} onRegister={onRegister} />
     </main>
 
-    <LandingFooter onSignIn={onSignIn} />
+    <LandingFooter onSignIn={onSignIn} onRegister={onRegister} />
   </div>
 );

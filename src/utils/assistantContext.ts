@@ -10,7 +10,7 @@ import { explainEquation, explainGraph, explainDiagram } from './visualMathExpla
 import type { QuestionItem } from '../../shared/types';
 
 export interface PageContextSnapshot {
-  activeView: 'catalog' | 'exam' | 'analytics' | 'report';
+  activeView: 'catalog' | 'exam' | 'analytics' | 'profile' | 'report';
   isSubmitted: boolean;
   isSubmitModalOpen?: boolean;
   isPaletteOpen?: boolean;
@@ -237,7 +237,7 @@ export function getAssistantContext(): PageContextSnapshot {
     category: d.category,
   }));
 
-  let activeView: 'catalog' | 'exam' | 'analytics' | 'report' = examStore.activeView;
+  let activeView: 'catalog' | 'exam' | 'analytics' | 'profile' | 'report' = examStore.activeView;
   const portalTab = examStore.portalTab;
 
   // What is on screen is decided by exactly two values: App.tsx renders
@@ -281,10 +281,10 @@ export function getAssistantContext(): PageContextSnapshot {
     theme: usePreferencesStore.getState().theme,
     fontSize: usePreferencesStore.getState().fontSize,
     availableThemes: [
-      { id: 'high-contrast', name: 'High Contrast', description: 'Pure Black & Electric Yellow, 21:1 maximum contrast' },
-      { id: 'dark', name: 'Charcoal Dark', description: 'Matte Charcoal & Emerald Green' },
-      { id: 'teal-cream', name: 'Teal & Cream', description: 'Warm Ivory & Deep Teal' },
-      { id: 'liquid-glass', name: 'Liquid Glass', description: 'Frosted Crystal & Royal Amethyst Purple' },
+      { id: 'arctic-blue', name: 'Arctic Blue', description: 'Crisp arctic ice surfaces & Deep Ocean Blue primary actions' },
+      { id: 'sage-green', name: 'Sage Green', description: 'Restful soft sage surfaces & Deep Forest Green accents' },
+      { id: 'lavender-calm', name: 'Lavender Calm', description: 'Soft low-glare lavender tint & Deep Indigo-Violet actions' },
+      { id: 'midnight-navy', name: 'Midnight Navy', description: 'Deep midnight navy dark mode & Bright Sky Cyan accents' },
     ],
     availableExams: catalogExams,
     availableDrills: catalogDrills,

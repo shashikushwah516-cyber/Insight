@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dristix-pwa-v1';
+const CACHE_NAME = 'insight-pwa-v1';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -9,7 +9,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(CORE_ASSETS).catch((err) => {
-        console.warn('[DristiX SW] Pre-caching warning:', err);
+        console.warn('[Insight SW] Pre-caching warning:', err);
       });
     }).then(() => self.skipWaiting())
   );

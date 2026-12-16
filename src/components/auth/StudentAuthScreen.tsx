@@ -373,10 +373,10 @@ export const StudentAuthScreen: React.FC<StudentAuthScreenProps> = ({
         {/* Header Branding */}
         <div className="text-center mb-5">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-theme-primary text-theme-primary-text font-black text-xl shadow-lg mb-2 hover:scale-105 transition-transform">
-            DX
+            IN
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-theme-text tracking-tight">
-            DristiX Candidate Portal
+            Insight Candidate Portal
           </h1>
             <p className="text-xs sm:text-sm font-medium text-theme-text/80 mt-1.5 text-center leading-relaxed px-1 sm:whitespace-nowrap sm:max-w-none">
               Accessible online examination &amp; practice platform designed for everyone.

@@ -148,7 +148,7 @@ interface ExamState {
   availableExams: Exam[];
   availablePracticeDrills: Exam[];
   currentExam: Exam;
-  activeView: 'catalog' | 'exam' | 'analytics';
+  activeView: 'catalog' | 'exam' | 'analytics' | 'profile';
   questions: QuestionItem[];
   currentIndex: number;
   selectedOptions: Record<string, number>; // questionId -> option number (1-4)
@@ -191,6 +191,11 @@ interface ExamState {
   expiresAtMs: number | null;
   /** Last grade result returned by the server, if any. */
   serverReport: GradeResult | null;
+  /** Autosave indicator state for offline / retry visibility. */
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  lastSavedAt: number | null;
+  submitIdempotencyKey: string | null;
+  retryAutosave: () => Promise<void>;
 
   // View & Exam Actions
   setPortalTab: (tab: 'exams' | 'practice') => void;
@@ -218,6 +223,7 @@ interface ExamState {
   persistState: () => void;
   returnToCatalog: () => void;
   openAnalytics: () => void;
+  openProfile: () => void;
   addNewExam: (
     newExam: Exam,
     mode: 'exam' | 'practice'
@@ -300,7 +306,7 @@ const EMPTY_EXAM: Exam = {
   questions: [],
 };
 
-const CACHED_EXAMS_STORAGE_KEY = 'dristix_cached_catalog_exams_v1';
+const CACHED_EXAMS_STORAGE_KEY = 'insight_cached_catalog_exams_v1';
 
 function getInitialCachedExams(): Exam[] {
   if (typeof window === 'undefined') return [];
@@ -346,6 +352,25 @@ export const useExamStore = create<ExamState>((set, get) => ({
   attemptId: null,
   expiresAtMs: null,
   serverReport: null,
+  saveStatus: 'idle',
+  lastSavedAt: null,
+  submitIdempotencyKey: null,
+  retryAutosave: async () => {
+    const s = get();
+    if (!s.attemptId) return;
+    set({ saveStatus: 'saving' });
+    try {
+      await getDataSource().exams.saveState(s.attemptId, {
+        currentIndex: s.currentIndex,
+        selectedOptions: s.selectedOptions,
+        markedForReview: s.markedForReview,
+        visitedQuestions: s.visitedQuestions,
+      });
+      set({ saveStatus: 'saved', lastSavedAt: Date.now() });
+    } catch {
+      set({ saveStatus: 'error' });
+    }
+  },
   suppressAutoRead: false,
   feedback: {
     isOpen: false,
@@ -642,7 +667,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
           );
       } else {
         const message =
-          err instanceof Error ? err.message : 'Could not reach the DristiX server.';
+          err instanceof Error ? err.message : 'Could not reach the Insight server.';
         set({ catalogError: message });
       }
     } finally {
@@ -1181,6 +1206,9 @@ export const useExamStore = create<ExamState>((set, get) => ({
       isSubmitted: false,
       submissionTime: null,
       serverReport: null,
+      saveStatus: 'saved',
+      lastSavedAt: Date.now(),
+      submitIdempotencyKey: null,
       timeRemaining: remaining,
       formattedTime: `${h}:${m}:${s}`,
       activeView: 'exam',
@@ -1304,6 +1332,38 @@ export const useExamStore = create<ExamState>((set, get) => ({
       );
   },
 
+  openProfile: () => {
+    const { activeView, isSubmitted } = get();
+
+    if (activeView === 'exam' && !isSubmitted) {
+      set({ isSubmitModalOpen: true });
+      soundEffects.playTimerAlert();
+      useAnnouncerStore
+        .getState()
+        .announce(
+          'You cannot navigate away to your profile during an active test. Please submit your exam first.',
+          'assertive',
+          true
+        );
+      return;
+    }
+
+    set({
+      activeView: 'profile',
+      isSubmitted: false,
+      isPaletteOpen: false,
+      isSubmitModalOpen: false,
+    });
+    soundEffects.playSelect();
+    useAnnouncerStore
+      .getState()
+      .announce(
+        'Opened My Profile and Personal Details. Press Escape to return to tests.',
+        'assertive',
+        true
+      );
+  },
+
   submitExam: async () => {
     const { currentExam, examMode, attemptId, isSubmitting } = get();
     if (isSubmitting) return;
@@ -1319,6 +1379,14 @@ export const useExamStore = create<ExamState>((set, get) => ({
     try {
 
       if (attemptId) {
+        const key =
+          get().submitIdempotencyKey ||
+          (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${attemptId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+        if (!get().submitIdempotencyKey) {
+          set({ submitIdempotencyKey: key });
+        }
         try {
           // Authoritative grading. The server holds the answer key, so the score
           // shown to the student is the server's, never the browser's.
@@ -1328,8 +1396,10 @@ export const useExamStore = create<ExamState>((set, get) => ({
             selectedOptions: get().selectedOptions,
             markedForReview: get().markedForReview,
             visitedQuestions: get().visitedQuestions,
+            idempotencyKey: key,
           };
           report = await getDataSource().exams.submitAttempt(attemptId, finalState);
+          set({ submitIdempotencyKey: null, saveStatus: 'saved', lastSavedAt: Date.now() });
         } catch (err) {
           if (examMode === 'practice') {
             console.warn('[OfflinePractice] Server submit failed (offline). Evaluating practice drill locally:', err);
@@ -1533,7 +1603,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
     } catch { }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:catalog-updated', { detail: { examId: created?.id || newExam.id } })
+        new CustomEvent('insight:catalog-updated', { detail: { examId: created?.id || newExam.id } })
       );
     }
 
@@ -1577,7 +1647,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
     } catch { }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:catalog-updated', { detail: { examId } })
+        new CustomEvent('insight:catalog-updated', { detail: { examId } })
       );
     }
 
@@ -1632,9 +1702,9 @@ export const useExamStore = create<ExamState>((set, get) => ({
     } catch { }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('dristix:catalog-updated', { detail: { examId, deleted: true } })
+        new CustomEvent('insight:catalog-updated', { detail: { examId, deleted: true } })
       );
-      window.dispatchEvent(new CustomEvent('dristix:submission-updated'));
+      window.dispatchEvent(new CustomEvent('insight:submission-updated'));
     }
     void useAuthStore.getState().syncSubmissions();
 
@@ -1643,7 +1713,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
   },
 
   resetExam: () => {
-    const { currentExam, questions, availableExams, availablePracticeDrills } = get();
+    const { currentExam, questions, examMode, availableExams, availablePracticeDrills } = get();
 
     // Verify currentExam is still active in the catalog and has not been deleted by admin
     const isAvailable = [...availableExams, ...availablePracticeDrills].some(
@@ -1662,13 +1732,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
       return;
     }
 
-    // There is nothing to retake unless a question set is actually loaded.
-    //
-    // This used to set activeView to 'exam' unconditionally, which navigated to
-    // the exam screen with an empty `questions` array whenever it was triggered
-    // from the catalog — via a voice intent or the retake shortcut — producing
-    // "No Questions Found". Staying put is the honest response.
-    if (questions.length === 0) {
+    if (questions.length === 0 || !currentExam.id) {
       useAnnouncerStore
         .getState()
         .announce(
@@ -1679,24 +1743,8 @@ export const useExamStore = create<ExamState>((set, get) => ({
       return;
     }
 
-    const durationSec = currentExam.durationMinutes * 60;
-    const h = String(Math.floor(durationSec / 3600)).padStart(2, '0');
-    const m = String(Math.floor((durationSec % 3600) / 60)).padStart(2, '0');
-
-    set({
-      currentIndex: 0,
-      selectedOptions: {},
-      markedForReview: {},
-      visitedQuestions: questions.length > 0 ? { [questions[0].id]: true } : {},
-      isSubmitted: false,
-      submissionTime: null,
-      timeRemaining: durationSec,
-      formattedTime: `${h}:${m}:00`,
-      activeView: 'exam',
-    });
-    useAnnouncerStore
-      .getState()
-      .announce(`Examination reset for ${currentExam.title}. Ready to start.`, 'polite', true);
+    // Start a real fresh attempt on the server instead of mutating local timer state.
+    void get().selectExam(currentExam.id, examMode, { announce: true });
   },
 
   announceCurrentQuestion: (speakTTS = true, includeOptions = true) => {
@@ -1840,7 +1888,7 @@ export const useExamStore = create<ExamState>((set, get) => ({
         }
       }
     } catch (err: any) {
-      console.warn('[dristix] explainCurrentDiagram error:', err);
+      console.warn('[insight] explainCurrentDiagram error:', err);
       if (autoSpeak && get().currentIndex === currentIndex) {
         const fallback = explainDiagram(currentQ, isHindi).speech;
         useAnnouncerStore.getState().announce(fallback, 'assertive', true);
@@ -2006,6 +2054,40 @@ export const useExamStore = create<ExamState>((set, get) => ({
  * answers, and submit sends an authoritative copy regardless.
  */
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let autosaveRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function pushAttemptAutosave(attemptNum = 0): Promise<void> {
+  const s = useExamStore.getState();
+  if (!s.attemptId || s.activeView !== 'exam' || s.isSubmitted) return;
+  useExamStore.setState({ saveStatus: 'saving' });
+  try {
+    await getDataSource().exams.saveState(s.attemptId, {
+      currentIndex: s.currentIndex,
+      selectedOptions: s.selectedOptions,
+      markedForReview: s.markedForReview,
+      visitedQuestions: s.visitedQuestions,
+    });
+    useExamStore.setState({ saveStatus: 'saved', lastSavedAt: Date.now() });
+  } catch {
+    if (attemptNum < 2) {
+      const delayMs = attemptNum === 0 ? 1200 : 2800;
+      if (autosaveRetryTimer !== null) clearTimeout(autosaveRetryTimer);
+      autosaveRetryTimer = setTimeout(() => {
+        autosaveRetryTimer = null;
+        void pushAttemptAutosave(attemptNum + 1);
+      }, delayMs);
+    } else {
+      useExamStore.setState({ saveStatus: 'error' });
+      useAnnouncerStore
+        .getState()
+        .announce(
+          'Connection issue while autosaving progress. Your answers remain in memory and can be retried or submitted.',
+          'polite',
+          false
+        );
+    }
+  }
+}
 
 useExamStore.subscribe((state, prev) => {
   if (!state.attemptId) return;
@@ -2018,22 +2100,16 @@ useExamStore.subscribe((state, prev) => {
     state.currentIndex !== prev.currentIndex;
   if (!changed) return;
 
+  useExamStore.setState({ saveStatus: 'saving' });
   if (autosaveTimer !== null) clearTimeout(autosaveTimer);
+  if (autosaveRetryTimer !== null) {
+    clearTimeout(autosaveRetryTimer);
+    autosaveRetryTimer = null;
+  }
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
-    const s = useExamStore.getState();
-    if (!s.attemptId) return;
-    void getDataSource()
-      .exams.saveState(s.attemptId, {
-        currentIndex: s.currentIndex,
-        selectedOptions: s.selectedOptions,
-        markedForReview: s.markedForReview,
-        visitedQuestions: s.visitedQuestions,
-      })
-      .catch(() => {
-        // Best-effort. The next change retries; submit sends the final copy.
-      });
-  }, 1200);
+    void pushAttemptAutosave(0);
+  }, 900);
 });
 
 // Automatic synchronization listeners across tabs and window events for analytics and catalog
@@ -2052,14 +2128,14 @@ if (typeof window !== 'undefined') {
     useExamStore.getState().setCurrentAnalytics(computeAnalyticsSnapshot(mySubs));
   };
 
-  window.addEventListener('dristix:submission-deleted', syncLiveSnapshot);
-  window.addEventListener('dristix:student-history-cleared', syncLiveSnapshot);
-  window.addEventListener('dristix:submission-updated', syncLiveSnapshot);
-  window.addEventListener('dristix:catalog-updated', () => {
+  window.addEventListener('insight:submission-deleted', syncLiveSnapshot);
+  window.addEventListener('insight:student-history-cleared', syncLiveSnapshot);
+  window.addEventListener('insight:submission-updated', syncLiveSnapshot);
+  window.addEventListener('insight:catalog-updated', () => {
     void useExamStore.getState().loadCatalog();
   });
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).__dristix_exam_store = useExamStore;
+  (window as any).__insight_exam_store = useExamStore;
 }

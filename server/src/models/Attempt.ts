@@ -1,17 +1,8 @@
 import mongoose, { Schema, type HydratedDocument, type InferSchemaType, type Model } from 'mongoose';
 
-/**
- * One attempt at one exam.
- *
- * The deadline lives here as `expiresAt`, set once when the attempt is created.
- * The client only renders a countdown derived from it, so editing browser state
- * cannot extend an exam, and closing the tab does not reset the clock.
- */
 const stateSchema = new Schema(
   {
     currentIndex: { type: Number, default: 0, min: 0 },
-    // Maps serialise to plain JSON objects over the wire, which is exactly the
-    // Record<string, number> shape the frontend already uses.
     selectedOptions: { type: Map, of: Number, default: () => new Map<string, number>() },
     markedForReview: { type: Map, of: Boolean, default: () => new Map<string, boolean>() },
     visitedQuestions: { type: Map, of: Boolean, default: () => new Map<string, boolean>() },
@@ -23,6 +14,25 @@ const attemptSchema = new Schema(
   {
     studentId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     examId: { type: Schema.Types.ObjectId, ref: 'Exam', required: true, index: true },
+    examVersion: { type: Number, default: 1 },
+
+    /**
+     * Immutable snapshot of the exam at attempt start so subsequent admin edits
+     * never rewrite historical scores or answer explanations for past attempts.
+     */
+    examSnapshot: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+
+    idempotencyKey: {
+      type: String,
+      default: null,
+    },
+    cachedResult: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
 
     mode: { type: String, enum: ['exam', 'practice'], default: 'exam' },
     status: {
@@ -47,7 +57,6 @@ const attemptSchema = new Schema(
     markedCount: { type: Number, default: null },
     timeTakenSeconds: { type: Number, default: 0 },
 
-    // Visibility / Deletion flags for independent history management
     clearedByStudent: { type: Boolean, default: false, index: true },
     clearedAtStudent: { type: Date, default: null },
     clearedByAdmin: { type: Boolean, default: false, index: true },
@@ -56,9 +65,11 @@ const attemptSchema = new Schema(
   { timestamps: true }
 );
 
-// The hot path is "find my live attempt for this exam".
-// The hot path is "find my live attempt for this exam in this mode".
 attemptSchema.index({ studentId: 1, examId: 1, mode: 1, status: 1 });
+attemptSchema.index(
+  { studentId: 1, _id: 1, idempotencyKey: 1 },
+  { sparse: true }
+);
 
 type AttemptShape = InferSchemaType<typeof attemptSchema>;
 export type AttemptDoc = HydratedDocument<AttemptShape>;

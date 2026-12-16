@@ -77,7 +77,7 @@ export function resolveNotificationTestDetails(
   const testType: 'exam' | 'practice' = isPractice ? 'practice' : 'exam';
 
   // 1. If not full metadata, attempt matching against available catalog exams
-  const examStoreState = typeof window !== 'undefined' ? (window as any).__dristix_exam_store?.getState?.() : null;
+  const examStoreState = typeof window !== 'undefined' ? (window as any).__insight_exam_store?.getState?.() : null;
   const availableExams: any[] = catalog || [
     ...(examStoreState?.availableExams || []),
     ...(examStoreState?.availablePracticeDrills || []),
@@ -322,7 +322,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       try {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
-            new CustomEvent('dristix:notification-broadcast', { detail: res.notification })
+            new CustomEvent('insight:notification-broadcast', { detail: res.notification })
           );
         }
         authBroadcastChannel?.postMessage({
@@ -352,7 +352,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
 // Listen for broadcast notifications across browser tabs
 if (typeof window !== 'undefined') {
-  window.addEventListener('dristix:notification-broadcast', (event: any) => {
+  window.addEventListener('insight:notification-broadcast', (event: any) => {
     const notif = event?.detail;
     if (notif && typeof notif === 'object' && notif.id) {
       const cur = useNotificationStore.getState().notifications;
@@ -365,11 +365,11 @@ if (typeof window !== 'undefined') {
     }
     void useNotificationStore.getState().fetchNotifications();
   });
-  window.addEventListener('dristix:catalog-updated', () => {
+  window.addEventListener('insight:catalog-updated', () => {
     void useNotificationStore.getState().fetchNotifications();
   });
   window.addEventListener('storage', (e) => {
-    if (e.key === 'dristix_notifications_store_v1') {
+    if (e.key === 'insight_notifications_store_v1') {
       void useNotificationStore.getState().fetchNotifications();
     }
   });

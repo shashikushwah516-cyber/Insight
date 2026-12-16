@@ -7,17 +7,6 @@ import { requireAuth } from '../middleware/requireAuth.js';
 
 export const examRouter = Router();
 
-/**
- * Catalog projection.
- *
- * MongoDB forbids mixing inclusion and exclusion in a single `$project`, so this
- * runs as two stages: the first ADDS the derived fields, the second includes
- * only the safe ones.
- *
- * Note there is no `questions: 0` anywhere. The questions array is simply never
- * named in the final projection, so the answer key cannot be selected in the
- * first place rather than being filtered out after the fact.
- */
 const DERIVED_FIELDS = {
   questionCount: { $size: { $ifNull: ['$questions', []] } },
   sections: { $setUnion: [{ $ifNull: ['$questions.section', []] }] },
@@ -33,6 +22,11 @@ const SAFE_FIELDS = {
   totalMarks: 1,
   negativeMarking: 1,
   difficulty: 1,
+  instructions: 1,
+  isPractice: 1,
+  showExplanationsAfterSubmit: 1,
+  version: 1,
+  accessibilityMetadata: 1,
   questionCount: 1,
   sections: 1,
 };
@@ -47,6 +41,11 @@ interface CatalogRow {
   totalMarks: number;
   negativeMarking: number;
   difficulty: string;
+  instructions?: string[];
+  isPractice?: boolean;
+  showExplanationsAfterSubmit?: boolean;
+  version?: number;
+  accessibilityMetadata?: Record<string, unknown>;
   sections?: string[];
   questionCount?: number;
 }
@@ -65,18 +64,23 @@ function toCatalogExam(e: CatalogRow) {
         ? `-${e.negativeMarking} marks per incorrect response`
         : 'No negative marking (Practice)',
     difficulty: e.difficulty,
+    instructions: e.instructions ?? [],
+    isPractice: Boolean(e.isPractice || e.negativeMarking === 0),
+    showExplanationsAfterSubmit: e.showExplanationsAfterSubmit !== false,
+    version: e.version ?? 1,
+    accessibilityMetadata: e.accessibilityMetadata ?? { screenReaderVerified: true, altTextComplete: true },
     sections: e.sections ?? [],
     questionCount: e.questionCount ?? 0,
   };
 }
 
-/** GET /api/exams — catalog only, no questions, no answer keys. */
+/** GET /api/exams — published, non-archived catalog only, no questions, no answer keys. */
 examRouter.get(
   '/',
   requireAuth,
   asyncHandler(async (_req, res) => {
     const exams = await Exam.aggregate([
-      { $match: { published: true } },
+      { $match: { published: true, archived: { $ne: true } } },
       { $set: DERIVED_FIELDS },
       { $project: SAFE_FIELDS },
       { $sort: { createdAt: -1 } },
@@ -115,56 +119,59 @@ examRouter.get(
       );
     }
 
-    // Tier 1: Exact match by ObjectId (highest priority)
     let matchFilter: Record<string, unknown> | null = null;
     for (const key of searchKeys) {
       if (mongoose.isValidObjectId(key)) {
-        const found = await Exam.findOne({ _id: new mongoose.Types.ObjectId(key), published: true }, { _id: 1 }).exec();
+        const found = await Exam.findOne(
+          { _id: new mongoose.Types.ObjectId(key), published: true, archived: { $ne: true } },
+          { _id: 1 }
+        ).exec();
         if (found) {
-          matchFilter = { _id: found._id, published: true };
+          matchFilter = { _id: found._id, published: true, archived: { $ne: true } };
           break;
         }
       }
     }
 
-    // Tier 2: Exact match by code
     if (!matchFilter) {
       for (const key of searchKeys) {
         const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const found = await Exam.findOne({ published: true, code: new RegExp(`^${escaped}$`, 'i') }, { _id: 1 }).exec();
+        const found = await Exam.findOne(
+          { published: true, archived: { $ne: true }, code: new RegExp(`^${escaped}$`, 'i') },
+          { _id: 1 }
+        ).exec();
         if (found) {
-          matchFilter = { _id: found._id, published: true };
+          matchFilter = { _id: found._id, published: true, archived: { $ne: true } };
           break;
         }
       }
     }
 
-    // Tier 3: Exact match by title
     if (!matchFilter) {
       for (const key of searchKeys) {
         const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const found = await Exam.findOne({ published: true, title: new RegExp(`^${escaped}$`, 'i') }, { _id: 1 }).exec();
+        const found = await Exam.findOne(
+          { published: true, archived: { $ne: true }, title: new RegExp(`^${escaped}$`, 'i') },
+          { _id: 1 }
+        ).exec();
         if (found) {
-          matchFilter = { _id: found._id, published: true };
+          matchFilter = { _id: found._id, published: true, archived: { $ne: true } };
           break;
         }
       }
     }
 
-    // Tier 4: Fallback substring match, newest first
     if (!matchFilter && cleanId.length >= 3) {
       const escaped = cleanId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const found = await Exam.findOne({
         published: true,
-        $or: [
-          { code: new RegExp(escaped, 'i') },
-          { title: new RegExp(escaped, 'i') },
-        ],
+        archived: { $ne: true },
+        $or: [{ code: new RegExp(escaped, 'i') }, { title: new RegExp(escaped, 'i') }],
       })
         .sort({ createdAt: -1 })
         .exec();
       if (found) {
-        matchFilter = { _id: found._id, published: true };
+        matchFilter = { _id: found._id, published: true, archived: { $ne: true } };
       }
     }
 

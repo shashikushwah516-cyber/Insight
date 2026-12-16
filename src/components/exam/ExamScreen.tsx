@@ -34,6 +34,8 @@ export const ExamScreen: React.FC = () => {
     toggleMarkForReview,
     setSubmitModalOpen,
     announceCurrentQuestion,
+    saveStatus,
+    retryAutosave,
   } = useExamStore();
 
   const currentQ = questions[currentIndex];
@@ -201,6 +203,37 @@ export const ExamScreen: React.FC = () => {
               >
                 <CheckCircle className="w-3 h-3" aria-hidden="true" />
                 Opt {selectedOptNum} Selected
+              </span>
+            )}
+
+            {saveStatus !== 'idle' && (
+              <span
+                role="status"
+                aria-live="polite"
+                className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border ${
+                  saveStatus === 'error'
+                    ? 'border-red-500/60 bg-red-500/10 text-red-700 dark:text-red-300'
+                    : saveStatus === 'saving'
+                    ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    : 'border-theme-border bg-theme-surface text-theme-text-secondary'
+                }`}
+              >
+                <span>
+                  {saveStatus === 'saving'
+                    ? 'Saving...'
+                    : saveStatus === 'error'
+                    ? 'Save Failed'
+                    : 'Saved'}
+                </span>
+                {saveStatus === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => void retryAutosave()}
+                    className="underline font-extrabold hover:opacity-80 ml-0.5"
+                  >
+                    Retry
+                  </button>
+                )}
               </span>
             )}
           </div>

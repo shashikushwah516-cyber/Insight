@@ -100,11 +100,11 @@ export const StudentNotificationDropdown: React.FC = () => {
     };
 
     window.addEventListener('focus', handleRefresh);
-    window.addEventListener('dristix:notification-broadcast', handleRefresh);
+    window.addEventListener('insight:notification-broadcast', handleRefresh);
     const handleStorage = (e: StorageEvent) => {
       if (
-        e.key === 'dristix_notifications_store_v1' ||
-        (e.key && e.key.startsWith('dristix_read_notifications_v1'))
+        e.key === 'insight_notifications_store_v1' ||
+        (e.key && e.key.startsWith('insight_read_notifications_v1'))
       ) {
         handleRefresh();
       }
@@ -113,7 +113,7 @@ export const StudentNotificationDropdown: React.FC = () => {
 
     return () => {
       window.removeEventListener('focus', handleRefresh);
-      window.removeEventListener('dristix:notification-broadcast', handleRefresh);
+      window.removeEventListener('insight:notification-broadcast', handleRefresh);
       window.removeEventListener('storage', handleStorage);
     };
   }, [currentStudent, fetchNotifications]);

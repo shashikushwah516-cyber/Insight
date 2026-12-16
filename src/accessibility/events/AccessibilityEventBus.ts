@@ -14,7 +14,7 @@ type EventListener<T extends AccessibilityEventType = AccessibilityEventType> = 
 ) => void;
 
 /**
- * Central Accessibility Event Bus for DristiX.
+ * Central Accessibility Event Bus for Insight.
  *
  * Implements a decoupled pub/sub pipeline:
  * UI / Store Action -> dispatchAccessibilityEvent() -> Event Bus -> Engine Coordinator
@@ -289,9 +289,9 @@ class AccessibilityEventBus {
       }
 
       // Developer A11y Logging Mode
-      if (prefs.a11yDebugMode || (typeof window !== 'undefined' && (window as any).__DRISTIX_A11Y_DEBUG__)) {
+      if (prefs.a11yDebugMode || (typeof window !== 'undefined' && (window as any).__INSIGHT_A11Y_DEBUG__)) {
         console.groupCollapsed(
-          `%c[DristiX A11y Event] %c${event.type}`,
+          `%c[Insight A11y Event] %c${event.type}`,
           'color: #eab308; font-weight: bold;',
           'color: #38bdf8; font-weight: bold;'
         );

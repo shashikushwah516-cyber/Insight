@@ -1,7 +1,7 @@
 import type { Exam, QuestionItem } from '../../shared/types';
 import { OFFLINE_PRACTICE_DRILLS } from '../data/offlinePracticeDrills';
 
-const DB_NAME = 'dristix_practice_offline_db';
+const DB_NAME = 'insight_practice_offline_db';
 const DB_VERSION = 2;
 const STORE_DRILLS = 'practice_drills';
 const STORE_QUESTIONS = 'drill_questions';

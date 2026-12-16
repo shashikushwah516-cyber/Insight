@@ -14,7 +14,7 @@ import type {
 } from './events/AccessibilityEvents';
 
 /**
- * Custom React hook exposing full access to the DristiX Accessibility Architecture.
+ * Custom React hook exposing full access to the Insight Accessibility Architecture.
  */
 export function useAccessibility() {
   const preferences = usePreferencesStore();

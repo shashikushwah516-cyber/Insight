@@ -47,16 +47,6 @@ const graphSchema = new Schema(
   { _id: false }
 );
 
-/**
- * Questions are EMBEDDED in the exam document rather than living in their own
- * collection.
- *
- * Two reasons. First, an exam is a self-contained aggregate: reading one
- * question never requires a join, and deleting an exam removes its questions in
- * a single document delete with no cascade bookkeeping. Second, keeping the
- * answer key inside the same document as the question means sanitising happens
- * in exactly one place — see services/question.service.ts.
- */
 const questionSchema = new Schema(
   {
     id: { type: String, required: true },
@@ -68,6 +58,7 @@ const questionSchema = new Schema(
     diagramUrl: { type: String, default: undefined },
     diagramType: { type: String, enum: ['image', 'svg', 'chart', 'geometry'], default: 'image' },
     diagramDescription: { type: String, default: undefined },
+    chartSummary: { type: String, default: undefined },
     diagramAiExplanation: {
       visualBreakdown: { type: [String], default: [] },
       educationalContext: { type: String, default: '' },
@@ -76,6 +67,13 @@ const questionSchema = new Schema(
     },
     graph: { type: graphSchema, default: undefined },
     options: { type: [optionSchema], required: true },
+    marks: { type: Number, min: 0.25, max: 100, default: undefined },
+    negativeMarks: { type: Number, min: 0, max: 50, default: undefined },
+    topic: { type: String, trim: true, default: undefined },
+    difficulty: { type: String, enum: ['Easy', 'Moderate', 'Challenging'], default: 'Moderate' },
+    language: { type: String, default: 'en' },
+    asOfDate: { type: String, default: undefined },
+    needsReview: { type: Boolean, default: false },
 
     // ── SENSITIVE. Never leaves the server until after submission. ──
     correctOption: { type: Number, required: true, min: 1, max: 9 },
@@ -90,18 +88,27 @@ const examSchema = new Schema(
     code: { type: String, required: true, unique: true, uppercase: true, trim: true, index: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, default: '' },
-    category: { type: String, default: 'Staff Selection' },
+    category: { type: String, default: 'Staff Selection', index: true },
     durationMinutes: { type: Number, required: true, min: 1, max: 600 },
     totalMarks: { type: Number, required: true, min: 1 },
     negativeMarking: { type: Number, default: 0, min: 0, max: 10 },
     difficulty: { type: String, enum: ['Easy', 'Moderate', 'Challenging'], default: 'Moderate' },
+    instructions: { type: [String], default: [] },
+    isPractice: { type: Boolean, default: false, index: true },
+    showExplanationsAfterSubmit: { type: Boolean, default: true },
     published: { type: Boolean, default: false, index: true },
+    archived: { type: Boolean, default: false, index: true },
+    version: { type: Number, default: 1, min: 1 },
+    accessibilityMetadata: {
+      hasDiagrams: { type: Boolean, default: false },
+      hasMath: { type: Boolean, default: false },
+      screenReaderVerified: { type: Boolean, default: true },
+      altTextComplete: { type: Boolean, default: true },
+      languages: { type: [String], default: ['en'] },
+    },
     questions: {
       type: [questionSchema],
       default: [],
-      // A published exam must actually have questions, otherwise a student
-      // would start an attempt and immediately hit an empty screen. Uses the
-      // array-form validator so `this` is bound to the document.
       validate: {
         validator: function (qs: unknown[]) {
           return !this.published || qs.length > 0;

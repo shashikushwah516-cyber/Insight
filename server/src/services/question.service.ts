@@ -1,18 +1,9 @@
 import type {
+  ExamDifficulty,
   GradedQuestion,
   PublicQuestion,
 } from '../../../shared/types.js';
 
-/**
- * Structural input shape for a stored question.
- *
- * This is deliberately looser than the `PublicQuestion` we emit: Mongoose
- * returns unset optional strings as `null` rather than omitting them, and
- * subdocuments carry extra methods (`pop`, `id`, ...) that a plain interface
- * does not model. Keeping the input type permissive means the sanitiser
- * accepts a raw hydrated document without a cast, and it is the single place
- * where `null` is normalised away.
- */
 export interface QuestionOptionLike {
   id: string;
   number: number;
@@ -30,6 +21,7 @@ export interface QuestionLike {
   diagramUrl?: string | null;
   diagramType?: 'image' | 'svg' | 'chart' | 'geometry' | null;
   diagramDescription?: string | null;
+  chartSummary?: string | null;
   diagramAiExplanation?: {
     visualBreakdown?: string[];
     educationalContext?: string;
@@ -38,6 +30,12 @@ export interface QuestionLike {
   } | null;
   graph?: any;
   options: QuestionOptionLike[];
+  marks?: number | null;
+  negativeMarks?: number | null;
+  topic?: string | null;
+  difficulty?: ExamDifficulty | string | null;
+  language?: string | null;
+  asOfDate?: string | null;
   correctOption: number;
   explanation: string;
   hint: string;
@@ -46,19 +44,8 @@ export interface QuestionLike {
 export type QuestionDoc = QuestionLike;
 
 /**
- * The single place where a question becomes something a browser may see.
- *
- * Every question-delivery path in this server MUST go through one of these two
- * functions. Sanitising by construction here — rather than remembering to delete
- * fields at each call site — is what makes "the answer key never leaves the
- * server" a property of the code rather than a promise in a comment.
- */
-
-/**
  * Strips the answer key. Safe to call at any time during an attempt.
- *
- * `hint` is included ONLY in practice mode. In exam mode the student must not
- * see a hint, and hint text frequently reveals the answer.
+ * `hint` is included ONLY in practice mode.
  */
 export function toPublicQuestion(
   question: QuestionLike,
@@ -82,11 +69,22 @@ export function toPublicQuestion(
   if (question.diagramUrl) base.diagramUrl = question.diagramUrl;
   if (question.diagramType) base.diagramType = question.diagramType as any;
   if (question.diagramDescription) base.diagramDescription = question.diagramDescription;
+  if (question.chartSummary) base.chartSummary = question.chartSummary;
+  if (typeof question.marks === 'number') base.marks = question.marks;
+  if (typeof question.negativeMarks === 'number') base.negativeMarks = question.negativeMarks;
+  if (question.topic) base.topic = question.topic;
+  if (question.difficulty) base.difficulty = question.difficulty as ExamDifficulty;
+  if (question.language) base.language = question.language;
+  if (question.asOfDate) base.asOfDate = question.asOfDate;
+
   if (
     question.diagramAiExplanation &&
-    ((typeof question.diagramAiExplanation.audioNarration === 'string' && question.diagramAiExplanation.audioNarration.trim().length > 0) ||
-      (typeof question.diagramAiExplanation.educationalContext === 'string' && question.diagramAiExplanation.educationalContext.trim().length > 0) ||
-      (Array.isArray(question.diagramAiExplanation.visualBreakdown) && question.diagramAiExplanation.visualBreakdown.length > 0))
+    ((typeof question.diagramAiExplanation.audioNarration === 'string' &&
+      question.diagramAiExplanation.audioNarration.trim().length > 0) ||
+      (typeof question.diagramAiExplanation.educationalContext === 'string' &&
+        question.diagramAiExplanation.educationalContext.trim().length > 0) ||
+      (Array.isArray(question.diagramAiExplanation.visualBreakdown) &&
+        question.diagramAiExplanation.visualBreakdown.length > 0))
   ) {
     base.diagramAiExplanation = {
       visualBreakdown: question.diagramAiExplanation.visualBreakdown ?? [],
@@ -123,7 +121,6 @@ export function toPublicQuestion(
 
   if (mode === 'practice') base.hint = question.hint;
 
-  // correctOption and explanation are intentionally never copied.
   return base;
 }
 
@@ -136,20 +133,20 @@ export function toPublicQuestions(
 
 /**
  * Includes the answer key. ONLY call this from the submit handler, after the
- * attempt is closed. This is what makes it legitimate for the student to see
- * which answers were right.
+ * attempt is closed. Respects `showExplanations` configuration.
  */
 export function toGradedQuestion(
   question: QuestionLike,
   selectedOption: number | null,
-  mode: 'exam' | 'practice'
+  mode: 'exam' | 'practice',
+  showExplanations = true
 ): GradedQuestion {
   return {
     ...toPublicQuestion(question, mode),
     selectedOption,
     correctOption: question.correctOption,
     isCorrect: selectedOption !== null && selectedOption === question.correctOption,
-    explanation: question.explanation,
+    explanation: showExplanations ? question.explanation : '',
     unattempted: selectedOption === null,
   };
 }

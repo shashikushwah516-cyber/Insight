@@ -2,7 +2,7 @@ import { apiDataSource } from './api';
 import type { DataSource } from './types';
 
 /**
- * DristiX has a single data source: the Node.js backend.
+ * Insight has a single data source: the Node.js backend.
  *
  * There used to be a `local` implementation backed by localStorage that
  * shipped the whole exam catalog — including every answer key — inside the

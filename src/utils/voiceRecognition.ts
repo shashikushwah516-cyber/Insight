@@ -41,7 +41,7 @@ class VoiceRecognitionService {
 
   constructor() {
     if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('dristix_voice_lang');
+      const saved = localStorage.getItem('insight_voice_lang');
       if (saved === 'hi-IN' || saved === 'en-US') {
         this.languageMode = saved;
         this.currentLanguage = saved;
@@ -581,7 +581,7 @@ export const voiceRecognition = new VoiceRecognitionService();
 
 /**
  * Checks if the utterance requests or uses any language other than English or Hindi.
- * DristiX strictly supports and entertains ONLY English and Hindi.
+ * Insight strictly supports and entertains ONLY English and Hindi.
  */
 export function isOtherLanguageRequested(text?: string): boolean {
   if (!text) return false;
@@ -681,20 +681,20 @@ export function detectLanguageSwitchIntent(text?: string): 'en' | 'hi' | 'unsupp
 
 /**
  * Universally sets and persists the voice assistant language across the platform.
- * Dispatches `dristix:language-change` event to sync VoiceAssistantOrb, headers, and UI.
+ * Dispatches `insight:language-change` event to sync VoiceAssistantOrb, headers, and UI.
  */
 export function applyVoiceLanguageChange(targetLang: 'en-US' | 'hi-IN'): void {
   voiceRecognition.setLanguage(targetLang);
   if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem('dristix_voice_lang', targetLang);
+      localStorage.setItem('insight_voice_lang', targetLang);
     } catch {
       // ignore storage quota errors
     }
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
-      new CustomEvent('dristix:language-change', {
+      new CustomEvent('insight:language-change', {
         detail: {
           lang: targetLang,
           isHindi: targetLang === 'hi-IN',
@@ -723,7 +723,7 @@ export function isHindiPreferred(query?: string): boolean {
   if (mode === 'en-US') return false;
 
   if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem('dristix_voice_lang');
+    const stored = localStorage.getItem('insight_voice_lang');
     if (stored === 'hi-IN') return true;
     if (stored === 'en-US') return false;
   }

@@ -82,7 +82,7 @@ feedbackRouter.post(
         id: String(doc._id),
       });
     } catch (err) {
-      console.warn('[dristix-feedback] Failed to write feedback to DB:', err);
+      console.warn('[insight-feedback] Failed to write feedback to DB:', err);
       // Return 201 with success status so candidate UX is not disrupted
       res.status(201).json({
         ok: true,

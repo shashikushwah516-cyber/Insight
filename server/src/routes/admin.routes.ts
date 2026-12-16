@@ -1,14 +1,45 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { Attempt, Exam, User, Notification, DeletedExam } from '../models/index.js';
+import mongoose from 'mongoose';
+import {
+  Attempt,
+  Exam,
+  User,
+  Notification,
+  DeletedExam,
+  AdminAuditLog,
+  type AttemptDoc,
+} from '../models/index.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 import { requireAdmin, requireAuth } from '../middleware/requireAuth.js';
 import { toAttemptSummary, toExamSummary } from '../services/attempt.service.js';
-import type { AttemptDoc } from '../models/index.js';
+import { revokeAllUserRefreshTokens } from '../services/auth.service.js';
 
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
+
+async function recordAdminAudit(
+  req: Request,
+  action: string,
+  targetType: string,
+  targetId: string,
+  details: string
+): Promise<void> {
+  try {
+    await AdminAuditLog.create({
+      adminId: req.user!.id,
+      adminEmail: req.user!.email,
+      action,
+      targetType,
+      targetId,
+      details,
+      ip: String(req.ip ?? '').slice(0, 64),
+    });
+  } catch (err) {
+    console.warn('[insight-audit] Failed to record admin audit log:', err);
+  }
+}
 
 const optionSchema = z.object({
   id: z.string().min(1),
@@ -63,6 +94,7 @@ const questionSchema = z.object({
   diagramUrl: z.string().optional(),
   diagramType: z.enum(['image', 'svg', 'chart', 'geometry']).optional(),
   diagramDescription: z.string().optional(),
+  chartSummary: z.string().optional(),
   diagramAiExplanation: z
     .object({
       visualBreakdown: z.array(z.string()).default([]),
@@ -73,25 +105,85 @@ const questionSchema = z.object({
     .optional(),
   graph: graphSchema.optional(),
   options: z.array(optionSchema).min(2),
+  marks: z.number().min(0.25).max(100).optional(),
+  negativeMarks: z.number().min(0).max(50).optional(),
+  topic: z.string().max(120).optional(),
+  difficulty: z.enum(['Easy', 'Moderate', 'Challenging']).optional(),
+  language: z.string().max(12).optional(),
+  asOfDate: z.string().max(40).optional(),
+  needsReview: z.boolean().optional(),
   correctOption: z.number().int().min(1).max(9),
   explanation: z.string().default(''),
   hint: z.string().default(''),
 });
 
 const examSchema = z.object({
-  code: z.string().trim().min(2),
-  title: z.string().trim().min(2),
-  description: z.string().default(''),
-  category: z.string().default('Staff Selection'),
+  code: z.string().trim().min(2).max(40),
+  title: z.string().trim().min(2).max(200),
+  description: z.string().max(2000).default(''),
+  category: z.string().max(80).default('Staff Selection'),
   durationMinutes: z.number().int().positive().max(600),
   totalMarks: z.number().int().positive(),
   negativeMarking: z.number().min(0).max(10).default(0),
   difficulty: z.enum(['Easy', 'Moderate', 'Challenging']).default('Moderate'),
+  instructions: z.array(z.string().max(500)).default([]),
+  isPractice: z.boolean().optional(),
+  showExplanationsAfterSubmit: z.boolean().default(true),
   published: z.boolean().default(false),
+  archived: z.boolean().default(false),
   questions: z.array(questionSchema).min(1),
 });
 
-/** GET /api/admin/exams â€” includes unpublished, but still no answer keys. */
+function validateExamQuestions(questions: z.infer<typeof questionSchema>[]): void {
+  const seenIds = new Set<string>();
+  const seenTexts = new Set<string>();
+
+  for (const [i, q] of questions.entries()) {
+    if (!q.options.some((o) => o.number === q.correctOption)) {
+      throw new HttpError(
+        400,
+        'invalid_answer_key',
+        `Question ${i + 1}: correctOption ${q.correctOption} is not one of its options.`
+      );
+    }
+
+    const optTexts = q.options.map((o) => o.text.trim().toLowerCase());
+    if (new Set(optTexts).size !== optTexts.length) {
+      throw new HttpError(
+        400,
+        'duplicate_options',
+        `Question ${i + 1}: duplicate option text detected.`
+      );
+    }
+
+    if (q.id) {
+      if (seenIds.has(q.id)) {
+        throw new HttpError(400, 'duplicate_question_id', `Duplicate question ID "${q.id}".`);
+      }
+      seenIds.add(q.id);
+    }
+
+    const normText = q.questionText.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (seenTexts.has(normText)) {
+      throw new HttpError(
+        400,
+        'duplicate_question_text',
+        `Question ${i + 1} duplicates an earlier question in this test.`
+      );
+    }
+    seenTexts.add(normText);
+
+    if (q.diagramUrl && !q.diagramDescription?.trim() && !q.chartSummary?.trim()) {
+      throw new HttpError(
+        400,
+        'missing_alt_text',
+        `Question ${i + 1}: diagram/chart questions require an accessible description.`
+      );
+    }
+  }
+}
+
+/** GET /api/admin/exams */
 adminRouter.get(
   '/exams',
   asyncHandler(async (_req, res) => {
@@ -100,32 +192,25 @@ adminRouter.get(
       exams: exams.map((e) => ({
         ...toExamSummary(e),
         published: e.published,
+        archived: Boolean((e as any).archived),
       })),
     });
   })
 );
 
-/** GET /api/admin/exams/:id â€” full details with answer keys for admin editing. */
+/** GET /api/admin/exams/:id */
 adminRouter.get(
   '/exams/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
     const exam = await Exam.findById(id).exec();
     if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
 
-
     res.json({
       exam: {
-        id: String(exam._id),
-        code: exam.code,
-        title: exam.title,
-        description: exam.description,
-        category: exam.category,
-        durationMinutes: exam.durationMinutes,
-        totalMarks: exam.totalMarks,
+        ...toExamSummary(exam),
         negativeMarking: String(exam.negativeMarking),
-        difficulty: exam.difficulty,
-        questionCount: exam.questions.length,
         questions: exam.questions.map((q, i) => ({
           id: q.id || `q-${i + 1}`,
           section: q.section,
@@ -136,9 +221,17 @@ adminRouter.get(
           diagramUrl: q.diagramUrl,
           diagramType: q.diagramType,
           diagramDescription: q.diagramDescription,
+          chartSummary: (q as any).chartSummary,
           diagramAiExplanation: q.diagramAiExplanation,
           graph: (q as any).graph,
           options: q.options,
+          marks: (q as any).marks,
+          negativeMarks: (q as any).negativeMarks,
+          topic: (q as any).topic,
+          difficulty: (q as any).difficulty,
+          language: (q as any).language,
+          asOfDate: (q as any).asOfDate,
+          needsReview: (q as any).needsReview,
           correctOption: q.correctOption,
           explanation: q.explanation,
           hint: q.hint,
@@ -148,7 +241,7 @@ adminRouter.get(
   })
 );
 
-/** POST /api/admin/exams â€” create new exam with answer key. */
+/** POST /api/admin/exams */
 adminRouter.post(
   '/exams',
   asyncHandler(async (req, res) => {
@@ -162,15 +255,7 @@ adminRouter.post(
       throw new HttpError(409, 'duplicate_code', 'An exam with that code already exists.');
     }
 
-    for (const [i, q] of body.questions.entries()) {
-      if (!q.options.some((o) => o.number === q.correctOption)) {
-        throw new HttpError(
-          400,
-          'invalid_answer_key',
-          `Question ${i + 1}: correctOption ${q.correctOption} is not one of its options.`
-        );
-      }
-    }
+    validateExamQuestions(body.questions);
 
     const exam = await Exam.create({
       code: body.code.toUpperCase(),
@@ -181,21 +266,32 @@ adminRouter.post(
       totalMarks: body.totalMarks,
       negativeMarking: body.negativeMarking,
       difficulty: body.difficulty,
+      instructions: body.instructions,
+      isPractice: body.isPractice ?? body.negativeMarking === 0,
+      showExplanationsAfterSubmit: body.showExplanationsAfterSubmit,
       published: body.published,
+      archived: body.archived,
+      version: 1,
       questions: body.questions.map((q, i) => ({
-        id: q.id || `q-${i + 1}-${Date.now().toString(36)}`,
+        id: q.id || `${body.code.toUpperCase()}-q${i + 1}-${Date.now().toString(36)}`,
         questionNumber: i + 1,
         ...q,
       })),
     });
 
-    // Automatic Notifications for New Tests (Rule 3)
-    if (exam.published) {
+    await recordAdminAudit(
+      req,
+      'EXAM_CREATE',
+      'Exam',
+      String(exam._id),
+      `Created exam ${exam.code} (${exam.questions.length} questions, published=${exam.published})`
+    );
+
+    if (exam.published && !exam.archived) {
       const isPractice =
         exam.durationMinutes === 0 ||
         exam.negativeMarking === 0 ||
-        String(exam.negativeMarking).toLowerCase().includes('practice') ||
-        exam.category === 'Practice';
+        Boolean((exam as any).isPractice);
       const testTypeLabel = isPractice ? 'Practice Test' : 'Mock Test';
       const typeMode = isPractice ? 'practice' : 'exam';
 
@@ -214,10 +310,10 @@ adminRouter.post(
           },
           targetType: 'ALL_STUDENTS',
           senderRole: 'ADMIN',
-          senderName: req.user?.name || 'DristiX Administrator',
+          senderName: req.user?.name || 'Insight Administrator',
         });
       } catch (err) {
-        console.warn('[dristix-notifications] Auto test publication notification warning:', err);
+        console.warn('[insight-notifications] Auto test publication notification warning:', err);
       }
     }
 
@@ -225,18 +321,17 @@ adminRouter.post(
   })
 );
 
-/** PUT /api/admin/exams/:id â€” update existing exam & its questions/answer key. */
+/** PUT /api/admin/exams/:id */
 adminRouter.put(
   '/exams/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
     const body = examSchema.parse(req.body);
 
     const exam = await Exam.findById(id).exec();
     if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
 
-
-    // Check code collision only if code changed
     if (exam.code !== body.code.toUpperCase()) {
       const duplicate = await Exam.findOne({
         code: body.code.toUpperCase(),
@@ -250,16 +345,9 @@ adminRouter.put(
       }
     }
 
-    for (const [i, q] of body.questions.entries()) {
-      if (!q.options.some((o) => o.number === q.correctOption)) {
-        throw new HttpError(
-          400,
-          'invalid_answer_key',
-          `Question ${i + 1}: correctOption ${q.correctOption} is not one of its options.`
-        );
-      }
-    }
+    validateExamQuestions(body.questions);
 
+    const wasPublished = Boolean(exam.published);
     exam.code = body.code.toUpperCase();
     exam.title = body.title;
     exam.description = body.description;
@@ -268,26 +356,32 @@ adminRouter.put(
     exam.totalMarks = body.totalMarks;
     exam.negativeMarking = body.negativeMarking;
     exam.difficulty = body.difficulty;
-    const wasPublished = Boolean(exam.published);
+    (exam as any).instructions = body.instructions;
+    (exam as any).isPractice = body.isPractice ?? body.negativeMarking === 0;
+    (exam as any).showExplanationsAfterSubmit = body.showExplanationsAfterSubmit;
     exam.published = body.published;
+    (exam as any).archived = body.archived;
+    (exam as any).version = ((exam as any).version ?? 1) + 1;
     exam.questions = body.questions.map((q, i) => ({
-      id: q.id || `q-${i + 1}-${Date.now().toString(36)}`,
+      id: q.id || `${body.code.toUpperCase()}-q${i + 1}-${Date.now().toString(36)}`,
       questionNumber: i + 1,
       ...q,
     })) as any;
 
     await exam.save();
 
-    // If test was unpublished/draft and is now published, notify students
-    if (!wasPublished && exam.published) {
-      const isPractice =
-        exam.durationMinutes === 0 ||
-        exam.negativeMarking === 0 ||
-        String(exam.negativeMarking).toLowerCase().includes('practice') ||
-        exam.category === 'Practice';
+    await recordAdminAudit(
+      req,
+      'EXAM_UPDATE',
+      'Exam',
+      String(exam._id),
+      `Updated exam ${exam.code} to v${(exam as any).version} (${exam.questions.length} questions)`
+    );
+
+    if (!wasPublished && exam.published && !(exam as any).archived) {
+      const isPractice = exam.negativeMarking === 0 || Boolean((exam as any).isPractice);
       const testTypeLabel = isPractice ? 'Practice Test' : 'Mock Test';
       const typeMode = isPractice ? 'practice' : 'exam';
-
       try {
         await Notification.create({
           title: `New ${testTypeLabel} Published: ${exam.title}`,
@@ -303,27 +397,124 @@ adminRouter.put(
           },
           targetType: 'ALL_STUDENTS',
           senderRole: 'ADMIN',
-          senderName: req.user?.name || 'DristiX Administrator',
+          senderName: req.user?.name || 'Insight Administrator',
         });
       } catch (err) {
-        console.warn('[dristix-notifications] Auto test publication notification warning:', err);
+        console.warn('[insight-notifications] Auto test publication notification warning:', err);
       }
     }
+
     res.json({ exam: toExamSummary(exam) });
   })
 );
 
-/**
- * DELETE /api/admin/exams/:id
- *
- * Questions are embedded, so the exam and its answer keys disappear in one
- * document delete. Attempts still reference the id, so they are removed
- * explicitly â€” there is no database-level cascade to rely on.
- */
+/** PATCH /api/admin/exams/:id/publish */
+adminRouter.patch(
+  '/exams/:id/publish',
+  asyncHandler(async (req, res) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
+    const { published } = z.object({ published: z.boolean() }).strict().parse(req.body);
+
+    const exam = await Exam.findById(id).exec();
+    if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
+    if (published && (!exam.questions || exam.questions.length === 0)) {
+      throw new HttpError(400, 'empty_exam', 'Cannot publish an exam with zero questions.');
+    }
+
+    exam.published = published;
+    await exam.save();
+
+    await recordAdminAudit(
+      req,
+      published ? 'EXAM_PUBLISH' : 'EXAM_UNPUBLISH',
+      'Exam',
+      String(exam._id),
+      `${published ? 'Published' : 'Unpublished'} exam ${exam.code}`
+    );
+
+    res.json({ ok: true, exam: toExamSummary(exam) });
+  })
+);
+
+/** PATCH /api/admin/exams/:id/archive */
+adminRouter.patch(
+  '/exams/:id/archive',
+  asyncHandler(async (req, res) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
+    const { archived } = z.object({ archived: z.boolean() }).strict().parse(req.body);
+
+    const exam = await Exam.findById(id).exec();
+    if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
+
+    (exam as any).archived = archived;
+    if (archived) exam.published = false;
+    await exam.save();
+
+    await recordAdminAudit(
+      req,
+      archived ? 'EXAM_ARCHIVE' : 'EXAM_RESTORE',
+      'Exam',
+      String(exam._id),
+      `${archived ? 'Archived' : 'Restored'} exam ${exam.code}`
+    );
+
+    res.json({ ok: true, exam: toExamSummary(exam) });
+  })
+);
+
+/** POST /api/admin/exams/:id/duplicate — safely clones an exam as an unpublished draft */
+adminRouter.post(
+  '/exams/:id/duplicate',
+  asyncHandler(async (req, res) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
+    const source = await Exam.findById(id).lean().exec();
+    if (!source) throw new HttpError(404, 'not_found', 'Exam not found.');
+
+    const suffix = Date.now().toString(36).toUpperCase().slice(-4);
+    const newCode = `${source.code}-COPY-${suffix}`.slice(0, 40);
+
+    const copy = await Exam.create({
+      code: newCode,
+      title: `${source.title} (Copy)`,
+      description: source.description,
+      category: source.category,
+      durationMinutes: source.durationMinutes,
+      totalMarks: source.totalMarks,
+      negativeMarking: source.negativeMarking,
+      difficulty: source.difficulty,
+      instructions: (source as any).instructions ?? [],
+      isPractice: (source as any).isPractice ?? source.negativeMarking === 0,
+      showExplanationsAfterSubmit: (source as any).showExplanationsAfterSubmit !== false,
+      published: false,
+      archived: false,
+      version: 1,
+      questions: (source.questions ?? []).map((q, idx) => ({
+        ...q,
+        id: `${newCode}-q${idx + 1}`,
+      })),
+    });
+
+    await recordAdminAudit(
+      req,
+      'EXAM_DUPLICATE',
+      'Exam',
+      String(copy._id),
+      `Duplicated ${source.code} as draft ${copy.code}`
+    );
+
+    res.status(201).json({ exam: toExamSummary(copy) });
+  })
+);
+
+/** DELETE /api/admin/exams/:id */
 adminRouter.delete(
   '/exams/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Exam not found.');
 
     const exam = await Exam.findByIdAndDelete(id).exec();
     if (!exam) throw new HttpError(404, 'not_found', 'Exam not found.');
@@ -342,48 +533,103 @@ adminRouter.delete(
     ).exec();
 
     const removed = await Attempt.deleteMany({ examId: exam._id }).exec();
+
+    await recordAdminAudit(
+      req,
+      'EXAM_DELETE',
+      'Exam',
+      String(exam._id),
+      `Deleted exam ${exam.code} and ${removed.deletedCount} associated attempts`
+    );
+
     res.json({ ok: true, attemptsRemoved: removed.deletedCount });
   })
 );
 
-/** GET /api/admin/students â€” the roster. Admin only; never exposed to students. */
+/** GET /api/admin/students */
 adminRouter.get(
   '/students',
   asyncHandler(async (_req, res) => {
     const students = await User.find({ role: 'STUDENT' })
-      .select('name email rollNumber accessibilityPreference createdAt')
+      .select('name email rollNumber phone preferredLanguage status accessibilityPreference createdAt updatedAt')
       .sort({ rollNumber: 1 })
       .lean()
       .exec();
 
     res.json({
-      students: students.map((s: (typeof students)[number]) => ({
+      students: students.map((s: any) => ({
         id: String(s._id),
         name: s.name,
         email: s.email,
         rollNumber: s.rollNumber,
+        phone: s.phone ?? null,
+        preferredLanguage: s.preferredLanguage ?? 'en',
+        status: s.status ?? 'active',
         accessibilityPreference: s.accessibilityPreference ?? null,
         registeredAt: s.createdAt ? new Date(s.createdAt).toISOString() : null,
+        updatedAt: s.updatedAt ? new Date(s.updatedAt).toISOString() : null,
       })),
     });
   })
 );
 
-/** DELETE /api/admin/students/:id â€” remove a registered student and their attempts. */
+/** PATCH /api/admin/students/:id/status */
+adminRouter.patch(
+  '/students/:id/status',
+  asyncHandler(async (req, res) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Student not found.');
+    const { status } = z.object({ status: z.enum(['active', 'deactivated']) }).strict().parse(req.body);
+
+    const student = await User.findOne({ _id: id, role: 'STUDENT' }).exec();
+    if (!student) throw new HttpError(404, 'not_found', 'Student account not found.');
+
+    (student as any).status = status;
+    (student as any).deactivatedAt = status === 'deactivated' ? new Date() : null;
+    await student.save();
+
+    if (status === 'deactivated') {
+      await revokeAllUserRefreshTokens(String(student._id));
+    }
+
+    await recordAdminAudit(
+      req,
+      status === 'deactivated' ? 'STUDENT_DEACTIVATE' : 'STUDENT_REACTIVATE',
+      'User',
+      String(student._id),
+      `Set student ${student.rollNumber} status to ${status}`
+    );
+
+    res.json({ ok: true, status });
+  })
+);
+
+/** DELETE /api/admin/students/:id */
 adminRouter.delete(
   '/students/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Student not found.');
 
-    const user = await User.findByIdAndDelete(id).exec();
+    const user = await User.findOneAndDelete({ _id: id, role: 'STUDENT' }).exec();
     if (!user) throw new HttpError(404, 'not_found', 'Student account not found.');
 
+    await revokeAllUserRefreshTokens(String(user._id));
     const attempts = await Attempt.deleteMany({ studentId: user._id }).exec();
+
+    await recordAdminAudit(
+      req,
+      'STUDENT_DELETE',
+      'User',
+      String(user._id),
+      `Deleted student ${user.rollNumber} and ${attempts.deletedCount} attempts`
+    );
+
     res.json({ ok: true, attemptsRemoved: attempts.deletedCount });
   })
 );
 
-/** GET /api/admin/submissions â€” every student's results. */
+/** GET /api/admin/submissions */
 adminRouter.get(
   '/submissions',
   asyncHandler(async (req, res) => {
@@ -407,8 +653,6 @@ adminRouter.get(
       .lean()
       .exec();
 
-    // See the note in attempts.routes.ts: .populate() + .lean() would replace
-    // examId/studentId with nested documents and stringify them badly.
     const examIds = [...new Set(attempts.map((a) => a.examId))];
     const studentIds = [...new Set(attempts.map((a) => a.studentId))];
 
@@ -444,25 +688,28 @@ adminRouter.get(
   })
 );
 
-/** DELETE /api/admin/submissions/:id — remove a single test attempt */
+/** DELETE /api/admin/submissions/:id */
 adminRouter.delete(
   '/submissions/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Submission not found.');
     const permanent = req.query.permanent === 'true';
     if (permanent) {
       const attempt = await Attempt.findByIdAndDelete(id).exec();
+      await recordAdminAudit(req, 'SUBMISSION_DELETE_PERMANENT', 'Attempt', id, 'Deleted attempt permanently');
       res.json({ ok: true, deleted: !!attempt, permanent: true });
     } else {
       const attempt = await Attempt.findByIdAndUpdate(id, {
         $set: { clearedByAdmin: true, clearedAtAdmin: new Date() },
       }).exec();
+      await recordAdminAudit(req, 'SUBMISSION_CLEAR', 'Attempt', id, 'Cleared attempt from admin view');
       res.json({ ok: true, deleted: !!attempt, clearedForAdmin: true });
     }
   })
 );
 
-/** DELETE /api/admin/submissions/student/:identifier — remove all attempts for a student by ID or roll */
+/** DELETE /api/admin/submissions/student/:identifier */
 adminRouter.delete(
   '/submissions/student/:identifier',
   asyncHandler(async (req, res) => {
@@ -478,6 +725,7 @@ adminRouter.delete(
     const permanent = req.query.permanent === 'true';
     if (permanent) {
       const result = await Attempt.deleteMany(query).exec();
+      await recordAdminAudit(req, 'SUBMISSIONS_PURGE_STUDENT', 'Attempt', identifier, `Deleted ${result.deletedCount} attempts`);
       res.json({ ok: true, attemptsRemoved: result.deletedCount, permanent: true });
     } else {
       const result = await Attempt.updateMany(query, {
@@ -488,13 +736,14 @@ adminRouter.delete(
   })
 );
 
-/** DELETE /api/admin/submissions — purge all submissions (admin reset) */
+/** DELETE /api/admin/submissions */
 adminRouter.delete(
   '/submissions',
   asyncHandler(async (req, res) => {
     const permanent = req.query.permanent === 'true';
     if (permanent) {
       const result = await Attempt.deleteMany({}).exec();
+      await recordAdminAudit(req, 'SUBMISSIONS_PURGE_ALL', 'Attempt', '*', `Purged ${result.deletedCount} attempts`);
       res.json({ ok: true, attemptsRemoved: result.deletedCount, permanent: true });
     } else {
       const result = await Attempt.updateMany(
@@ -506,9 +755,7 @@ adminRouter.delete(
   })
 );
 
-// ── Admin Custom Notifications (Rule 4) ─────────────────────────────
-
-/** POST /api/admin/notifications — broadcast custom notification to all registered students */
+/** POST /api/admin/notifications */
 adminRouter.post(
   '/notifications',
   asyncHandler(async (req, res) => {
@@ -533,7 +780,6 @@ adminRouter.post(
 
     let attachedDetails = body.testDetails ?? null;
     if (!attachedDetails || (!attachedDetails.testId && !attachedDetails.code && !attachedDetails.testTitle)) {
-      // Auto-detect if title or message references an existing published exam
       const cleanTitle = body.title
         .replace(/^new\s+(?:mock\s+test|practice\s+test|test)\s+published:\s*/i, '')
         .replace(/^(?:mock\s+test|practice\s+test|test):\s*/i, '')
@@ -552,6 +798,7 @@ adminRouter.post(
       if (orChecks.length > 0) {
         const candidate = await Exam.findOne({
           published: true,
+          archived: { $ne: true },
           $or: orChecks,
         }).exec();
 
@@ -559,8 +806,7 @@ adminRouter.post(
           const isPractice =
             candidate.durationMinutes === 0 ||
             candidate.negativeMarking === 0 ||
-            String(candidate.negativeMarking).toLowerCase().includes('practice') ||
-            candidate.category === 'Practice';
+            Boolean((candidate as any).isPractice);
           attachedDetails = {
             testId: String(candidate._id),
             testTitle: candidate.title,
@@ -580,8 +826,16 @@ adminRouter.post(
       testDetails: attachedDetails,
       targetType: 'ALL_STUDENTS',
       senderRole: 'ADMIN',
-      senderName: req.user?.name || 'DristiX Administrator',
+      senderName: req.user?.name || 'Insight Administrator',
     });
+
+    await recordAdminAudit(
+      req,
+      'NOTIFICATION_BROADCAST',
+      'Notification',
+      String(doc._id),
+      `Broadcast notification: ${doc.title}`
+    );
 
     res.status(201).json({
       ok: true,
@@ -601,15 +855,11 @@ adminRouter.post(
   })
 );
 
-/** GET /api/admin/notifications — list notifications sent by Admin */
+/** GET /api/admin/notifications */
 adminRouter.get(
   '/notifications',
   asyncHandler(async (_req, res) => {
-    const items = await Notification.find()
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .lean()
-      .exec();
+    const items = await Notification.find().sort({ createdAt: -1 }).limit(50).lean().exec();
 
     res.json({
       notifications: items.map((doc: any) => ({
@@ -627,12 +877,34 @@ adminRouter.get(
   })
 );
 
-/** DELETE /api/admin/notifications/:id — delete a notification */
+/** DELETE /api/admin/notifications/:id */
 adminRouter.delete(
   '/notifications/:id',
   asyncHandler(async (req, res) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.params);
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'not_found', 'Notification not found.');
     await Notification.findByIdAndDelete(id).exec();
+    await recordAdminAudit(req, 'NOTIFICATION_DELETE', 'Notification', id, 'Deleted notification');
     res.json({ ok: true, message: 'Notification deleted.' });
+  })
+);
+
+/** GET /api/admin/audit-logs */
+adminRouter.get(
+  '/audit-logs',
+  asyncHandler(async (_req, res) => {
+    const logs = await AdminAuditLog.find().sort({ createdAt: -1 }).limit(100).lean().exec();
+    res.json({
+      logs: logs.map((l) => ({
+        id: String(l._id),
+        adminId: String(l.adminId),
+        adminEmail: l.adminEmail,
+        action: l.action,
+        targetType: l.targetType,
+        targetId: l.targetId,
+        details: l.details,
+        createdAt: l.createdAt ? new Date(l.createdAt).toISOString() : new Date().toISOString(),
+      })),
+    });
   })
 );

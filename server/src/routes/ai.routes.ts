@@ -172,8 +172,8 @@ aiRouter.post(
 
     const isHindi = clientLang === 'hi';
     const basePrompt = isHindi
-      ? 'DristiX ऑनलाइन परीक्षा वॉयस असिस्टेंट। परीक्षार्थी हिन्दी या हिंग्लिश में बोल रहे हैं: अगला सवाल, पिछला सवाल, सवाल पढ़ो, विकल्प एक, विकल्प दो, विकल्प तीन, विकल्प चार, विकल्प हटाओ, मार्क करो, सबमिट करो, समय बताओ।'
-      : 'DristiX online examination voice assistant. Candidate speaks Hindi or English commands: ' +
+      ? 'Insight ऑनलाइन परीक्षा वॉयस असिस्टेंट। परीक्षार्थी हिन्दी या हिंग्लिश में बोल रहे हैं: अगला सवाल, पिछला सवाल, सवाल पढ़ो, विकल्प एक, विकल्प दो, विकल्प तीन, विकल्प चार, विकल्प हटाओ, मार्क करो, सबमिट करो, समय बताओ।'
+      : 'Insight online examination voice assistant. Candidate speaks Hindi or English commands: ' +
         'Next question, previous question, read question, option 1, option 2, option 3, option 4, ' +
         'clear option, mark for review, submit test, time left, ' +
         'agla sawal, pichla sawal, sawal padho, pehla option, dusra option, teesra option, chautha option, ' +
@@ -205,7 +205,7 @@ aiRouter.post(
           (typeof err?.message === 'string' && err.message.includes('fetch failed'));
 
         if (attempt < 2 && isNetworkOrTimeout) {
-          console.warn(`[dristix] Groq transcription attempt ${attempt} network glitch, retrying in 300ms...`);
+          console.warn(`[insight] Groq transcription attempt ${attempt} network glitch, retrying in 300ms...`);
           await new Promise((r) => setTimeout(r, 300));
           continue;
         }
@@ -213,7 +213,7 @@ aiRouter.post(
     }
 
     if (!upstream) {
-      console.warn('[dristix] Groq transcription network unreachable / timed out:', (lastNetworkErr as Error)?.message || lastNetworkErr);
+      console.warn('[insight] Groq transcription network unreachable / timed out:', (lastNetworkErr as Error)?.message || lastNetworkErr);
       // Graceful return: client falls back to browser recognizer without crashing or throwing a 500 error
       res.json({
         text: '',
@@ -225,7 +225,7 @@ aiRouter.post(
 
     if (!upstream.ok) {
       const detail = await upstream.text();
-      console.error('[dristix] transcription error', upstream.status, detail.slice(0, 300));
+      console.error('[insight] transcription error', upstream.status, detail.slice(0, 300));
       throw new HttpError(502, 'provider_error', 'The transcription provider returned an error.');
     }
 
@@ -240,7 +240,7 @@ aiRouter.post(
       );
     if (hasForbiddenForeignScript || isWhisperHallucination(rawText)) {
       if (rawText) {
-        console.log('[dristix] Filtered Whisper hallucination on server:', rawText);
+        console.log('[insight] Filtered Whisper hallucination on server:', rawText);
       }
       rawText = '';
     }
@@ -266,7 +266,7 @@ aiRouter.post(
         } catch (groqErr) {
           // If Groq had a connection timeout or 502/503 and Gemini is available, fail over smoothly
           if (env.GEMINI_API_KEY) {
-            console.warn('[dristix] Groq provider failed, falling over to Gemini:', (groqErr as Error)?.message);
+            console.warn('[insight] Groq provider failed, falling over to Gemini:', (groqErr as Error)?.message);
             res.json(await callGemini(body));
             return;
           }
@@ -279,7 +279,7 @@ aiRouter.post(
       } catch (geminiErr) {
         // If Gemini had a connection timeout or 502/503 and Groq is available, fail over smoothly
         if (env.GROQ_API_KEY) {
-          console.warn('[dristix] Gemini provider failed, falling over to Groq:', (geminiErr as Error)?.message);
+          console.warn('[insight] Gemini provider failed, falling over to Groq:', (geminiErr as Error)?.message);
           res.json(await callGroq(body));
           return;
         }
@@ -329,13 +329,13 @@ async function callGroq(
       signal: AbortSignal.timeout(20000),
     });
   } catch (err: any) {
-    console.error('[dristix] groq network error:', err?.message || err);
+    console.error('[insight] groq network error:', err?.message || err);
     throw new HttpError(502, 'provider_error', `Groq connection failed: ${err?.message || 'Network timeout'}`);
   }
 
   if (!response.ok) {
     const detail = await response.text();
-    console.error('[dristix] groq error', response.status, detail.slice(0, 400));
+    console.error('[insight] groq error', response.status, detail.slice(0, 400));
     throw new HttpError(502, 'provider_error', 'The AI provider returned an error.');
   }
 
@@ -386,13 +386,13 @@ async function callGemini(
       }
     );
   } catch (err: any) {
-    console.error('[dristix] gemini network error:', err?.message || err);
+    console.error('[insight] gemini network error:', err?.message || err);
     throw new HttpError(502, 'provider_error', `Gemini connection failed: ${err?.message || 'Network timeout'}`);
   }
 
   if (!response.ok) {
     const detail = await response.text();
-    console.error('[dristix] gemini error', response.status, detail.slice(0, 400));
+    console.error('[insight] gemini error', response.status, detail.slice(0, 400));
     throw new HttpError(502, 'provider_error', 'The AI provider returned an error.');
   }
 
@@ -415,7 +415,7 @@ async function callGeminiMultimodal(
   }
 
   const model = await resolveGeminiModel();
-  console.log(`[dristix] gemini vision request via ${model}`);
+  console.log(`[insight] gemini vision request via ${model}`);
   const parts: any[] = [];
 
   // Put image data FIRST so Gemini Vision processes pixels before reading instructions
@@ -453,14 +453,14 @@ async function callGeminiMultimodal(
   } catch (err) {
     // Timeout or dropped connection: the cached model may be the problem, so
     // let the next request re-resolve instead of failing the same way forever.
-    console.error('[dristix] gemini vision request failed', err);
+    console.error('[insight] gemini vision request failed', err);
     resetResolvedModels();
     throw err;
   }
 
   if (!response.ok) {
     const detail = await response.text();
-    console.error('[dristix] gemini vision error', response.status, detail.slice(0, 400));
+    console.error('[insight] gemini vision error', response.status, detail.slice(0, 400));
     // Rate limits and provider outages invalidate the cached pick; dropping it
     // means the retry probes again and can land on a healthy model.
     if (response.status === 429 || response.status >= 500) resetResolvedModels();
@@ -542,11 +542,11 @@ aiRouter.post(
             }
             imageData = { mimeType: rawType, data: base64 };
           } else {
-            console.warn('[dristix] image HTTP fetch failed with status:', imgRes.status);
+            console.warn('[insight] image HTTP fetch failed with status:', imgRes.status);
           }
         }
       } catch (err) {
-        console.warn('[dristix] image fetch failed for vision analysis:', err);
+        console.warn('[insight] image fetch failed for vision analysis:', err);
       }
     }
 
@@ -554,26 +554,26 @@ aiRouter.post(
     // proceed with high-precision accessibility analysis using the question text, diagram type, and notes.
     if (body.diagramUrl?.trim() && !imageData) {
       console.log(
-        '[dristix] image data could not be fetched as raw pixels from diagramUrl; using contextual diagram accessibility reasoning'
+        '[insight] image data could not be fetched as raw pixels from diagramUrl; using contextual diagram accessibility reasoning'
       );
     }
 
     if (imageData) {
       const compact = imageData.data.replace(/\s+/g, '');
       if (!/^[A-Za-z0-9+/]+={0,2}$/.test(compact) || compact.length < 8 || compact.length % 4 !== 0) {
-        console.warn('[dristix] invalid base64 in imageData, falling back to contextual reasoning');
+        console.warn('[insight] invalid base64 in imageData, falling back to contextual reasoning');
         imageData = undefined;
       }
     }
 
     console.log(
-      '[dristix] explain-diagram vision image payload:',
+      '[insight] explain-diagram vision image payload:',
       imageData
         ? `${imageData.mimeType} (${Math.round(imageData.data.length / 1024)} KB base64)`
         : 'CONTEXTUAL DIAGRAM ACCESSIBILITY MODE'
     );
 
-    const prompt = `You are a Precision Screen Reader & Multimodal Accessibility Specialist for DristiX Adaptive Learning.
+    const prompt = `You are a Precision Screen Reader & Multimodal Accessibility Specialist for Insight Adaptive Learning.
 Your mission is to provide an exact, clear, step-by-step visual scene description of ANY diagram (geometry figure, graph, chart, physics diagram, etc.) for visually impaired students so they can mentally picture every single point, line, angle, shape, slice, bar, or data label in the drawing.
 
 ${
@@ -624,7 +624,7 @@ Respond ONLY with a valid JSON object matching this exact structure (no markdown
           try {
             reply = await callGeminiMultimodal(prompt, imageData);
           } catch (geminiErr) {
-            console.warn('[dristix] Gemini vision call failed, attempting Groq fallback:', geminiErr);
+            console.warn('[insight] Gemini vision call failed, attempting Groq fallback:', geminiErr);
             if (env.GROQ_API_KEY) {
               const groqRes = await callGroq({
                 provider: 'groq',
@@ -655,7 +655,7 @@ Respond ONLY with a valid JSON object matching this exact structure (no markdown
       } catch (err) {
         if (err instanceof HttpError) throw err;
         parseError = err instanceof Error ? err.message : String(err);
-        console.error(`[dristix] explain-diagram attempt ${attempt} produced unparseable reply:`, parseError);
+        console.error(`[insight] explain-diagram attempt ${attempt} produced unparseable reply:`, parseError);
       }
     }
 
@@ -663,7 +663,7 @@ Respond ONLY with a valid JSON object matching this exact structure (no markdown
       // This used to answer with a canned paragraph and HTTP 200, so a dead
       // provider was indistinguishable from a successful analysis and nobody
       // ever fixed the provider. Fail with a real status instead.
-      console.error('[dristix] explain-diagram failed after retries');
+      console.error('[insight] explain-diagram failed after retries');
       throw new HttpError(502, 'ai_unavailable', `AI Vision could not analyze the diagram (${parseError}).`);
     }
 

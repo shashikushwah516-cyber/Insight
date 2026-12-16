@@ -10,9 +10,9 @@ interface LandingHeroProps {
 }
 
 const DEMO_LINES = [
-  'Option C selected: 120 degrees. Say "Next question" to continue.',
-  'Question 3 of 10. Section: Quantitative Aptitude.',
-  '"SSC CGL Tier-1 Comprehensive Mock Test" opened successfully!',
+  'Option C selected: 120 degrees. Say "Confirm" or "Next question".',
+  'Question 3 of 30. Section: Quantitative Aptitude.',
+  '"SSC CGL Tier-I Full Mock 01" opened successfully!',
 ];
 
 const OPTIONS = [
@@ -24,12 +24,12 @@ const OPTIONS = [
 
 const BADGE_ROWS = [
   [
-    { icon: Shield,    label: 'WCAG 2.1 AA',  sub: 'Certified' },
+    { icon: Shield,    label: 'WCAG 2.2 AA',   sub: 'Target Standard' },
     { icon: Ear,       label: 'Screen Reader', sub: 'Optimized' },
     { icon: Keyboard,  label: 'Keyboard',      sub: 'Complete' },
   ],
   [
-    { icon: Contrast,  label: '4 Themes',      sub: 'High Contrast' },
+    { icon: Contrast,  label: '4 Themes',      sub: 'Calm & Dark' },
     { icon: Languages, label: 'Hindi + EN',    sub: 'Voice' },
     { icon: BarChart3, label: 'Analytics',     sub: 'Personalized' },
   ],
@@ -81,7 +81,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
   const visibleLine = DEMO_LINES[lineIdx].slice(0, chars);
 
   return (
-    <section id="top" className="dx-hero-full" aria-label="DristiX hero">
+    <section id="top" className="dx-hero-full" aria-label="Insight hero">
       {/* Ambient orbs */}
       <div className="dx-orb dx-orb-1" aria-hidden="true" />
       <div className="dx-orb dx-orb-2" aria-hidden="true" />
@@ -98,7 +98,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
                 <span className="dx-pulse-ring absolute inline-flex h-full w-full rounded-full bg-theme-primary opacity-80" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-theme-primary" />
               </span>
-              100% Accessible · WCAG 2.1 AA
+              100% Accessible · WCAG 2.2 AA Target
             </div>
 
             {/* Headline — 3 staggered lines with mobile-proportional font scaling */}
@@ -110,7 +110,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
 
             {/* Sub */}
             <p className="mt-4 sm:mt-7 text-sm sm:text-base lg:text-lg leading-relaxed max-w-[54ch] text-theme-text opacity-90 font-medium dx-rise-delay">
-              DristiX delivers mock tests and practice drills built for candidates who are
+              Insight delivers mock tests and practice drills built for candidates who are
               blind, low-vision or keyboard-only — and for everyone who wants a faster exam
               experience. Every question reads itself. No mouse ever required.
             </p>
@@ -143,12 +143,12 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
             </div>
 
             {/* Micro-stats */}
-            <div className="mt-6 sm:mt-10 pt-5 sm:pt-8 dx-divider dx-rise-delay-3" />
+            <div className="mt-6 sm:mt-10 dx-divider dx-rise-delay-3" />
             <div className="grid grid-cols-3 gap-2 sm:gap-6 mt-5 sm:mt-8 dx-rise-delay-3">
               {[
-                { val: '100%', lbl: 'Hands-Free Voice' },
-                { val: '4',    lbl: 'Contrast Themes'  },
-                { val: '0',    lbl: 'Mouse Needed'      },
+                { val: '30', lbl: 'Verified Mock Tests' },
+                { val: '4',  lbl: 'Student Themes'  },
+                { val: '0',  lbl: 'Mouse Needed'    },
               ].map(({ val, lbl }, i) => (
                 <div key={lbl} className={i > 0 ? 'border-l border-theme-border pl-2.5 sm:pl-6' : ''} style={{ borderColor: 'color-mix(in srgb, var(--border-color) 40%, transparent)' }}>
                   <div className="text-2xl sm:text-3xl xl:text-4xl font-black dx-gradient-text">{val}</div>
@@ -159,7 +159,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
 
             {/* Trust row */}
             <div className="mt-8 flex items-center gap-3 flex-wrap dx-rise-delay-4">
-              {['WCAG 2.1 AA', 'axe-core Audited', 'Screen Reader First', 'Open-source'].map((t) => (
+              {['WCAG 2.2 AA Target', 'Keyboard Complete', 'Screen Reader First', 'Server-Timed Exams'].map((t) => (
                 <span key={t}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold"
                   style={{
@@ -219,7 +219,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onSignIn }) => {
               {/* Question */}
               <div className="px-5 sm:px-6 pt-5 pb-4">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-theme-text-secondary">Question 3 of 10</span>
+                  <span className="text-xs font-bold text-theme-text-secondary">Question 3 of 30</span>
                   <span className="px-2.5 py-1 rounded-lg text-[11px] font-black"
                     style={{
                       background: 'color-mix(in srgb, var(--primary) 12%, transparent)',

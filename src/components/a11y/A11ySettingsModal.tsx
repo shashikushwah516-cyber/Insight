@@ -15,7 +15,11 @@ export const A11ySettingsModal: React.FC = () => {
   const {
     theme,
     fontSize,
+    lineHeight,
+    letterSpacing,
     dyslexicFont,
+    reducedMotion,
+    focusHighlight,
     ttsEnabled,
     ttsRate,
     ttsPitch,
@@ -28,7 +32,11 @@ export const A11ySettingsModal: React.FC = () => {
     a11yDebugMode,
     setTheme,
     setFontSize,
+    setLineHeight,
+    setLetterSpacing,
     setDyslexicFont,
+    setReducedMotion,
+    setFocusHighlight,
     setTtsEnabled,
     setTtsRate,
     setTtsPitch,
@@ -72,8 +80,8 @@ export const A11ySettingsModal: React.FC = () => {
     switch (sectionId) {
       case 1:
         announcement = inHindi
-          ? 'सेक्शन 1: डायनामिक कंट्रास्ट थीम्स। इसमें 4 उच्च कंट्रास्ट रंग थीम शामिल हैं: टील एंड क्रीम, लिक्विड ग्लास, चारकोल डार्क, और हाई कंट्रास्ट ब्लैक एंड येलो। थीम बदलने के लिए एरो कीज़ या 1 से 4 नंबर दबाएं।'
-          : 'Shifted to Section 1: Dynamic Contrast Themes. Features 4 high-contrast color palettes: Teal and Cream, Liquid Glass, Charcoal Dark, and High Contrast Black and Yellow. Use arrow keys or numbers 1 to 4 to switch themes.';
+          ? 'सेक्शन 1: डायनामिक कंट्रास्ट थीम्स। इसमें 4 उच्च कंट्रास्ट रंग थीम शामिल हैं: आर्कटिक ब्लू, सेज ग्रीन, लैवेंडर काम, और मिडनाइट नेवी। थीम बदलने के लिए एरो कीज़ या 1 से 4 नंबर दबाएं।'
+          : 'Shifted to Section 1: Dynamic Contrast Themes. Features 4 accessible themes: Arctic Blue, Sage Green, Lavender Calm, and Midnight Navy. Use arrow keys or numbers 1 to 4 to switch themes.';
         break;
       case 2:
         announcement = inHindi
@@ -150,59 +158,59 @@ export const A11ySettingsModal: React.FC = () => {
     };
   }> = [
     {
-      id: 'teal-cream',
-      label: 'Teal & Cream',
-      desc: 'Warm Ivory background, Deep Teal primary, Amber focus ring — WCAG AAA (13:1+)',
+      id: 'arctic-blue',
+      label: 'Arctic Blue',
+      desc: 'Crisp arctic ice surfaces with deep ocean blue primary actions — WCAG AA/AAA',
+      icon: '❄️',
+      preview: {
+        bg: '#F2F7FC',
+        surface: '#FFFFFF',
+        text: '#0F172A',
+        primary: '#075985',
+        border: '#B8CFE5',
+        badge: 'Arctic Blue',
+      },
+    },
+    {
+      id: 'sage-green',
+      label: 'Sage Green',
+      desc: 'Restful botanical sage surface with deep forest green accents for calm reading',
       icon: '🌿',
       preview: {
-        bg: '#F7F4EF',
+        bg: '#F2F6F3',
         surface: '#FFFFFF',
-        text: '#1A2E2E',
-        primary: '#0D6E6E',
-        border: '#C5BFB4',
-        badge: 'Warm Ivory',
+        text: '#12261B',
+        primary: '#1B5E3F',
+        border: '#B8CEBE',
+        badge: 'Sage Green',
       },
     },
     {
-      id: 'liquid-glass',
-      label: 'Liquid Glass (Frosted Light)',
-      desc: 'Pearlescent frosted glass, Royal Amethyst purple accents, Translucent crystal surfaces — WCAG AAA (15:1+)',
-      icon: '✨',
+      id: 'lavender-calm',
+      label: 'Lavender Calm',
+      desc: 'Soft low-glare lavender tint with deep indigo-violet typography and controls',
+      icon: '🪻',
       preview: {
-        bg: '#F4F1FA',
-        surface: 'rgba(255, 255, 255, 0.85)',
-        text: '#1B1428',
-        primary: '#7C3AED',
-        border: 'rgba(124, 58, 237, 0.30)',
-        badge: 'Frosted Light',
+        bg: '#F5F3FA',
+        surface: '#FFFFFF',
+        text: '#1E1633',
+        primary: '#5B21B6',
+        border: '#C9BFE3',
+        badge: 'Lavender Calm',
       },
     },
     {
-      id: 'dark',
-      label: 'Charcoal Dark (Emerald)',
-      desc: 'Deep matte charcoal background, Vivid Emerald green primary, Amber focus ring — WCAG AAA (13:1+)',
-      icon: '🌙',
+      id: 'midnight-navy',
+      label: 'Midnight Navy',
+      desc: 'Deep midnight navy night surfaces with bright sky cyan accents and crisp off-white text',
+      icon: '🌌',
       preview: {
-        bg: '#111315',
-        surface: '#1A1D20',
-        text: '#F3F4F6',
-        primary: '#10B981',
-        border: '#374151',
-        badge: 'Emerald Green',
-      },
-    },
-    {
-      id: 'high-contrast',
-      label: 'High Contrast',
-      desc: 'Pure Black (#000), Electric Yellow (#FFEE00), 21:1 maximum contrast — WCAG AAA',
-      icon: '⚡',
-      preview: {
-        bg: '#000000',
-        surface: '#0A0A0A',
-        text: '#FFEE00',
-        primary: '#FFEE00',
-        border: '#FFEE00',
-        badge: 'Black & Yellow',
+        bg: '#091124',
+        surface: '#111D38',
+        text: '#F1F5F9',
+        primary: '#38BDF8',
+        border: '#2E4470',
+        badge: 'Midnight Navy',
       },
     },
   ];
@@ -364,7 +372,7 @@ export const A11ySettingsModal: React.FC = () => {
 
     if (isToggleVoice && (!isTextInput || e.altKey)) {
       e.preventDefault();
-      window.dispatchEvent(new CustomEvent('dristix-toggle-voice'));
+      window.dispatchEvent(new CustomEvent('insight-toggle-voice'));
       return;
     }
 
@@ -381,7 +389,7 @@ export const A11ySettingsModal: React.FC = () => {
 
     if (isLang && (!isTextInput || e.altKey)) {
       e.preventDefault();
-      window.dispatchEvent(new CustomEvent('dristix-toggle-voice-language'));
+      window.dispatchEvent(new CustomEvent('insight-toggle-voice-language'));
       return;
     }
 
@@ -585,7 +593,7 @@ export const A11ySettingsModal: React.FC = () => {
     } else if (modality === 'hinglish') {
       sample = 'Testing Microsoft Neerja neural voice. Aapka sawal number ek yahan hai, uttar vikalp chuniye.';
     } else {
-      sample = 'दृष्टि एक्स परीक्षा पोर्टल में आपका स्वागत है। मधुर आवाज तैयार है।';
+      sample = 'इनसाइट परीक्षा पोर्टल में आपका स्वागत है। मधुर आवाज तैयार है।';
     }
     useAnnouncerStore.getState().announce(sample, 'assertive', true);
   };
@@ -673,9 +681,9 @@ export const A11ySettingsModal: React.FC = () => {
             onFocusCapture={() => handleSectionFocus(1)}
           >
             <div className="flex justify-between items-center mb-2">
-              <h3 id="theme-heading" className="text-base font-bold flex items-center gap-2">
+                <h3 id="theme-heading" className="text-base font-bold flex items-center gap-2">
                 <Sun className="w-4 h-4 text-yellow-400" aria-hidden="true" />
-                <span>1. Dynamic Contrast Themes (WCAG 2.1 AA Compliant)</span>
+                <span>1. Display & Contrast Themes (WCAG 2.2 AA Target)</span>
               </h3>
               <kbd className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-theme-bg border border-theme-border text-theme-text/70">
                 Alt+1
@@ -776,7 +784,10 @@ export const A11ySettingsModal: React.FC = () => {
                         className="text-[10px] ml-auto px-1.5 py-0.2 rounded font-mono font-bold"
                         style={{
                           backgroundColor: t.preview.primary,
-                          color: t.id === 'high-contrast' || t.id === 'dark' ? '#071511' : '#FFFFFF',
+                          color:
+                            t.id === 'midnight-navy' || t.id === 'high-contrast' || t.id === 'dark'
+                              ? '#071326'
+                              : '#FFFFFF',
                         }}
                       >
                         {t.preview.badge}
@@ -864,8 +875,48 @@ export const A11ySettingsModal: React.FC = () => {
               })}
             </div>
 
-            {/* Dyslexia / Hyper-legible toggle */}
-            <div className="mt-4">
+            {/* Typography & Motion Controls */}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl border border-theme-border bg-theme-bg">
+                <label htmlFor="a11y-line-height" className="block text-xs font-bold mb-1.5">
+                  Line Spacing
+                </label>
+                <select
+                  id="a11y-line-height"
+                  value={lineHeight}
+                  onChange={(e) => {
+                    setLineHeight(e.target.value as 'normal' | 'relaxed' | 'loose');
+                    soundEffects.playSelect();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg border border-theme-border bg-theme-surface text-theme-text text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-theme-focus-ring"
+                >
+                  <option value="normal">Standard (1.5)</option>
+                  <option value="relaxed">Relaxed (1.68)</option>
+                  <option value="loose">Loose (1.9)</option>
+                </select>
+              </div>
+              <div className="p-3 rounded-xl border border-theme-border bg-theme-bg">
+                <label htmlFor="a11y-letter-spacing" className="block text-xs font-bold mb-1.5">
+                  Letter Spacing
+                </label>
+                <select
+                  id="a11y-letter-spacing"
+                  value={letterSpacing}
+                  onChange={(e) => {
+                    setLetterSpacing(e.target.value as 'normal' | 'wide' | 'wider');
+                    soundEffects.playSelect();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg border border-theme-border bg-theme-surface text-theme-text text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-theme-focus-ring"
+                >
+                  <option value="normal">Standard</option>
+                  <option value="wide">Wide (+0.025em)</option>
+                  <option value="wider">Wider (+0.055em)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Dyslexia / Hyper-legible + Motion + Focus toggles */}
+            <div className="mt-3 space-y-2.5">
               <label className="flex items-center gap-3 p-3.5 rounded-xl border-2 border-theme-border bg-theme-bg cursor-pointer hover:border-yellow-400/60 focus-within:ring-4 focus-within:ring-yellow-400 focus-within:border-yellow-400 transition">
                 <input
                   type="checkbox"
@@ -893,13 +944,41 @@ export const A11ySettingsModal: React.FC = () => {
                 />
                 <div>
                   <span className="font-bold text-sm sm:text-base block">
-                    Enhanced Letter Spacing & Line Height
+                    Dyslexia-Friendly Reading Mode
                   </span>
                   <p className="text-xs text-theme-text/70 mt-0.5">
-                    Increases letter spacing (0.05em) and line height (1.8) for low-vision and dyslexic candidates.
+                    Increases letter spacing (0.05em), word spacing, and line height (1.8) across exam content.
                   </p>
                 </div>
               </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="flex items-center gap-3 p-3 rounded-xl border border-theme-border bg-theme-bg cursor-pointer focus-within:ring-2 focus-within:ring-theme-focus-ring">
+                  <input
+                    type="checkbox"
+                    checked={reducedMotion}
+                    onChange={(e) => {
+                      setReducedMotion(e.target.checked);
+                      soundEffects.playSelect();
+                    }}
+                    className="w-4 h-4 rounded"
+                  />
+                  <span className="text-sm font-bold">Reduced Motion</span>
+                </label>
+
+                <label className="flex items-center gap-3 p-3 rounded-xl border border-theme-border bg-theme-bg cursor-pointer focus-within:ring-2 focus-within:ring-theme-focus-ring">
+                  <input
+                    type="checkbox"
+                    checked={focusHighlight}
+                    onChange={(e) => {
+                      setFocusHighlight(e.target.checked);
+                      soundEffects.playSelect();
+                    }}
+                    className="w-4 h-4 rounded"
+                  />
+                  <span className="text-sm font-bold">High-Visibility Focus Outline</span>
+                </label>
+              </div>
             </div>
           </section>
 
@@ -1081,7 +1160,7 @@ export const A11ySettingsModal: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-[11px] text-theme-muted">
-                        DristiX automatically routes speech to the optimal Microsoft Edge Natural neural voice based on language and script:
+                        Insight automatically routes speech to the optimal Microsoft Edge Natural neural voice based on language and script:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
                         <div className="p-2 rounded-lg bg-theme-surface border border-theme-border flex flex-col justify-between">
@@ -1425,7 +1504,7 @@ export const A11ySettingsModal: React.FC = () => {
 
             <div className="p-4 rounded-xl border-2 border-theme-border bg-theme-bg space-y-4">
               <p className="text-xs text-theme-text/80 leading-relaxed">
-                DristiX uses a resilient Dual-Engine architecture: it queries <strong>Google Gemini</strong> first. If Google API is slow, rate-limited, or fails, it instantaneously fails over to ultra-high-speed <strong>Groq LLaMA 3.3</strong>.
+                Insight uses a resilient Dual-Engine architecture: it queries <strong>Google Gemini</strong> first. If Google API is slow, rate-limited, or fails, it instantaneously fails over to ultra-high-speed <strong>Groq LLaMA 3.3</strong>.
               </p>
 
               {/* Gemini Key Input */}

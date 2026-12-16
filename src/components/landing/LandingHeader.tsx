@@ -22,25 +22,31 @@ const NAV_ITEMS = [
   { label: 'Home', href: '#top' },
   { label: 'Features', href: '#features' },
   { label: 'How It Works', href: '#how-it-works' },
-  { label: 'Demo', href: '#voice-demo' },
   { label: 'Exams', href: '#exams' },
-  { label: 'Why DristiX', href: '#why' },
+  { label: 'Voice Demo', href: '#voice-demo' },
+  { label: 'Why Insight', href: '#why' },
   { label: 'FAQ', href: '#faq' },
 ] as const;
 
 const MOBILE_NAV_ITEMS = [
-  { label: 'Home', href: '#top', icon: Home, desc: 'Top of page' },
-  { label: 'Features', href: '#features', icon: Zap, desc: 'Accessibility highlights' },
-  { label: 'How It Works', href: '#how-it-works', icon: Zap, desc: '4-step exam journey' },
-  { label: 'Voice Assistant Demo', href: '#voice-demo', icon: Mic, desc: 'Interactive voice controls' },
-  { label: 'Exam Catalogue', href: '#exams', icon: Star, desc: 'SSC, Banking, UPSC & more' },
-  { label: 'Numbers That Matter', href: '#stats', icon: BarChart3, desc: 'Audited platform metrics' },
-  { label: 'Why DristiX', href: '#why', icon: BadgeCheck, desc: 'Screen-reader first design' },
-  { label: 'FAQ', href: '#faq', icon: HelpCircle, desc: 'Everything you need to know' },
+  { label: 'Home', href: '#top', icon: Home, desc: 'Top of student portal home' },
+  { label: 'Features', href: '#features', icon: Zap, desc: 'Student accessibility highlights' },
+  { label: 'How It Works', href: '#how-it-works', icon: Zap, desc: '4-step exam workflow' },
+  { label: 'Exam Catalogue', href: '#exams', icon: Star, desc: '30+ SSC, Banking, UPSC & Railway tests' },
+  { label: 'Voice Assistant Demo', href: '#voice-demo', icon: Mic, desc: 'Confirmation-gated voice controls' },
+  { label: 'Numbers That Matter', href: '#stats', icon: BarChart3, desc: 'Verified platform metrics' },
+  { label: 'Why Insight', href: '#why', icon: BadgeCheck, desc: 'Screen-reader first exam design' },
+  { label: 'FAQ', href: '#faq', icon: HelpCircle, desc: 'Student help & answers' },
 ] as const;
 
-const THEME_ORDER: ThemeMode[] = ['teal-cream', 'liquid-glass', 'dark', 'high-contrast'];
+const THEME_ORDER: ThemeMode[] = ['arctic-blue', 'sage-green', 'lavender-calm', 'midnight-navy'];
 const THEME_NAMES: Record<ThemeMode, string> = {
+  'arctic-blue':    'Arctic Blue',
+  'sage-green':     'Sage Green',
+  'lavender-calm':  'Lavender Calm',
+  'midnight-navy':  'Midnight Navy',
+  'insight-light':  'Insight Academic (Light)',
+  'low-glare':      'Low-Glare Reading (Warm Ivory)',
   'teal-cream':     'Teal & Cream (Light)',
   'liquid-glass':   'Liquid Glass (Frosted Light)',
   'dark':           'Charcoal Dark (Emerald Green)',
@@ -180,15 +186,15 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({ onSignIn, onRegist
                 style={{ background: 'var(--primary-gradient)', boxShadow: '0 4px 16px var(--primary-glow)' }}
               />
               <span className="absolute inset-0 grid place-items-center text-theme-primary-text font-black text-xs sm:text-sm rounded-xl">
-                DX
+                IN
               </span>
             </div>
             <div>
               <span className="block font-black text-base sm:text-lg text-theme-text tracking-tight leading-tight group-hover:text-theme-primary transition-colors">
-                DristiX
+                Insight
               </span>
               <span className="block text-[9px] sm:text-[10px] font-bold text-theme-text-secondary leading-tight tracking-wide uppercase">
-                Accessible Exam Portal
+                Student Examination Portal
               </span>
             </div>
           </a>

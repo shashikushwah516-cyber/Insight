@@ -104,8 +104,8 @@ export function useNetworkStatus() {
           .getState()
           .announce(
             isHindi
-              ? 'इंटरनेट कनेक्शन उपलब्ध नहीं है। DristiX प्रैक्टिस एरिना ऑफलाइन मोड में चालू है।'
-              : 'Internet connection is unavailable. DristiX Practice Arena is ready for offline practice.',
+              ? 'इंटरनेट कनेक्शन उपलब्ध नहीं है। इनसाइट प्रैक्टिस एरिना ऑफलाइन मोड में चालू है।'
+              : 'Internet connection is unavailable. Insight Practice Arena is ready for offline practice.',
             'polite',
             true
           );
@@ -120,10 +120,10 @@ export function useNetworkStatus() {
       navigator.serviceWorker
         .register('/sw.js')
         .then((reg) => {
-          console.log('[DristiX SW] Registered successfully:', reg.scope);
+          console.log('[Insight SW] Registered successfully:', reg.scope);
         })
         .catch((err) => {
-          console.warn('[DristiX SW] Registration failed:', err);
+          console.warn('[Insight SW] Registration failed:', err);
         });
     }
 

@@ -47,9 +47,9 @@ export const StudentAnalyticsView: React.FC<StudentAnalyticsViewProps> = ({ onRe
       void useExamStore.getState().loadCatalog();
     };
 
-    window.addEventListener('dristix:submission-updated', handleRefresh);
-    window.addEventListener('dristix:submission-deleted', handleRefresh);
-    window.addEventListener('dristix:submission-cleared', handleRefresh);
+    window.addEventListener('insight:submission-updated', handleRefresh);
+    window.addEventListener('insight:submission-deleted', handleRefresh);
+    window.addEventListener('insight:submission-cleared', handleRefresh);
     window.addEventListener('focus', handleRefresh);
 
     const pollInterval = setInterval(() => {
@@ -57,9 +57,9 @@ export const StudentAnalyticsView: React.FC<StudentAnalyticsViewProps> = ({ onRe
     }, 10000);
 
     return () => {
-      window.removeEventListener('dristix:submission-updated', handleRefresh);
-      window.removeEventListener('dristix:submission-deleted', handleRefresh);
-      window.removeEventListener('dristix:submission-cleared', handleRefresh);
+      window.removeEventListener('insight:submission-updated', handleRefresh);
+      window.removeEventListener('insight:submission-deleted', handleRefresh);
+      window.removeEventListener('insight:submission-cleared', handleRefresh);
       window.removeEventListener('focus', handleRefresh);
       clearInterval(pollInterval);
     };
@@ -77,9 +77,9 @@ export const StudentAnalyticsView: React.FC<StudentAnalyticsViewProps> = ({ onRe
     const handleStudentHistoryCleared = () => {
       setHistoryVersion((v) => v + 1);
     };
-    window.addEventListener('dristix:student-history-cleared', handleStudentHistoryCleared);
+    window.addEventListener('insight:student-history-cleared', handleStudentHistoryCleared);
     return () => {
-      window.removeEventListener('dristix:student-history-cleared', handleStudentHistoryCleared);
+      window.removeEventListener('insight:student-history-cleared', handleStudentHistoryCleared);
     };
   }, []);
 
@@ -366,14 +366,23 @@ export const StudentAnalyticsView: React.FC<StudentAnalyticsViewProps> = ({ onRe
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-medium text-theme-text/70 bg-theme-bg px-3 py-1.5 rounded-xl border border-theme-border">
-          <Calendar className="w-4 h-4 text-theme-primary" aria-hidden="true" />
-          <span>
-            Registered:{' '}
-            {currentStudent.registeredAt
-              ? new Date(currentStudent.registeredAt).toLocaleDateString()
-              : '—'}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-theme-text-secondary bg-theme-bg px-3 py-1.5 rounded-xl border border-theme-border">
+            <Calendar className="w-4 h-4 text-theme-primary" aria-hidden="true" />
+            <span>
+              Registered:{' '}
+              {currentStudent.registeredAt || currentStudent.createdAt
+                ? new Date(currentStudent.registeredAt || currentStudent.createdAt!).toLocaleDateString()
+                : '—'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => useExamStore.getState().openProfile()}
+            className="px-3 py-1.5 rounded-xl border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-theme-primary-text text-xs font-bold transition"
+          >
+            Edit Profile
+          </button>
         </div>
       </div>
 

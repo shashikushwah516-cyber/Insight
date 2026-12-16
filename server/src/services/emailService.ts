@@ -56,7 +56,7 @@ export async function sendPasswordResetEmail(
   resetToken: string,
   portal: 'student' | 'admin' = 'student'
 ): Promise<{ delivered: boolean; mode: 'smtp' | 'brevo' | 'resend' | 'console'; error?: string }> {
-  const subject = `DristiX Password Reset: Code ${verificationCode}`;
+  const subject = `Insight Password Reset: Code ${verificationCode}`;
 
   // Intelligently resolve the public application URL
   const rawClientUrl = env.CLIENT_URL;
@@ -70,7 +70,7 @@ export async function sendPasswordResetEmail(
 
   const textBody = `Hello ${recipientName},
 
-We received a request to reset your password for your DristiX account.
+We received a request to reset your password for your Insight account.
 
 To reset your password directly from your email, click the link below:
 ${resetLink}
@@ -83,7 +83,7 @@ This code and reset link will expire in 15 minutes.
 If you did not request a password reset, please ignore this email. Your account remains completely secure.
 
 Best regards,
-The DristiX Team
+The Insight Team
 ${cleanBaseUrl}`;
 
   const htmlBody = `
@@ -91,7 +91,7 @@ ${cleanBaseUrl}`;
 <html>
 <head>
   <meta charset="utf-8">
-  <title>DristiX Password Reset</title>
+  <title>Insight Password Reset</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; margin: 0; padding: 24px;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 20px; overflow: hidden; border: 1px solid #e5e7eb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);">
@@ -100,7 +100,7 @@ ${cleanBaseUrl}`;
         <div style="display: inline-block; background-color: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 9999px; margin-bottom: 12px;">
           <span style="color: #ffffff; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;">SECURE AUTHENTICATION</span>
         </div>
-        <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">DristiX Assessment Portal</h1>
+        <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Insight Assessment Portal</h1>
         <p style="color: #e0e7ff; margin: 6px 0 0; font-size: 13px;">${portal === 'admin' ? 'Administrator' : 'Candidate'} Password Reset</p>
       </td>
     </tr>
@@ -144,7 +144,7 @@ ${cleanBaseUrl}`;
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0 20px;">
         <p style="margin: 0; font-size: 11px; color: #9ca3af; text-align: center;">
-          Sent by DristiX Automated Authentication Dispatcher. Please do not reply directly to this email.
+          Sent by Insight Automated Authentication Dispatcher. Please do not reply directly to this email.
         </p>
       </td>
     </tr>
@@ -158,13 +158,13 @@ ${cleanBaseUrl}`;
     const rawKey = env.BREVO_API_KEY.trim();
     if (rawKey.startsWith('xsmtpsib-')) {
       console.error(
-        '[dristix-mail] ❌ Configuration Warning: The key in BREVO_API_KEY starts with "xsmtpsib-", which is an SMTP password, NOT a REST API Key!\n' +
+        '[insight-mail] ❌ Configuration Warning: The key in BREVO_API_KEY starts with "xsmtpsib-", which is an SMTP password, NOT a REST API Key!\n' +
         '               To fix: Go to Brevo -> "SMTP & API" -> click the "API Keys" tab -> generate an API key (starts with "xkeysib-").'
       );
     }
     try {
-      const fromEmail = env.SMTP_USER || 'sujalsahu196@gmail.com';
-      const fromName = 'DristiX Examination Portal';
+      const fromEmail = env.SMTP_USER || 'noreply@insight.edu';
+      const fromName = 'Insight Examination Portal';
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: {
@@ -183,14 +183,14 @@ ${cleanBaseUrl}`;
 
       if (res.ok) {
         const data = (await res.json().catch(() => ({}))) as { messageId?: string };
-        console.log(`[dristix-mail] ✅ Sent password reset email via Brevo HTTPS API to: ${toEmail} (id: ${data.messageId || 'ok'})`);
+        console.log(`[insight-mail] ✅ Sent password reset email via Brevo HTTPS API to: ${toEmail} (id: ${data.messageId || 'ok'})`);
         return { delivered: true, mode: 'brevo' };
       } else {
         const errText = await res.text().catch(() => '');
-        console.error(`[dristix-mail] ❌ Brevo HTTPS delivery failed for ${toEmail} (HTTP ${res.status}): ${errText}`);
+        console.error(`[insight-mail] ❌ Brevo HTTPS delivery failed for ${toEmail} (HTTP ${res.status}): ${errText}`);
       }
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ Brevo API request failed:`, err?.message || err);
+      console.error(`[insight-mail] ❌ Brevo API request failed:`, err?.message || err);
     }
   }
 
@@ -204,7 +204,7 @@ ${cleanBaseUrl}`;
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: env.EMAIL_FROM || 'DristiX <onboarding@resend.dev>',
+          from: env.EMAIL_FROM || 'Insight <onboarding@resend.dev>',
           to: [toEmail],
           subject,
           html: htmlBody,
@@ -214,14 +214,14 @@ ${cleanBaseUrl}`;
 
       if (res.ok) {
         const data = (await res.json().catch(() => ({}))) as { id?: string };
-        console.log(`[dristix-mail] ✅ Sent password reset email via Resend HTTPS API to: ${toEmail} (id: ${data.id || 'ok'})`);
+        console.log(`[insight-mail] ✅ Sent password reset email via Resend HTTPS API to: ${toEmail} (id: ${data.id || 'ok'})`);
         return { delivered: true, mode: 'resend' };
       } else {
         const errText = await res.text().catch(() => '');
-        console.error(`[dristix-mail] ❌ Resend HTTPS delivery failed for ${toEmail} (${res.status}): ${errText}`);
+        console.error(`[insight-mail] ❌ Resend HTTPS delivery failed for ${toEmail} (${res.status}): ${errText}`);
       }
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ Resend API request failed:`, err?.message || err);
+      console.error(`[insight-mail] ❌ Resend API request failed:`, err?.message || err);
     }
   }
 
@@ -237,17 +237,17 @@ ${cleanBaseUrl}`;
         text: textBody,
         html: htmlBody,
       });
-      console.log(`[dristix-mail] ✅ Sent password reset email via SMTP to: ${toEmail} (messageId: ${info.messageId})`);
+      console.log(`[insight-mail] ✅ Sent password reset email via SMTP to: ${toEmail} (messageId: ${info.messageId})`);
       return { delivered: true, mode: 'smtp' };
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ SMTP delivery failed for ${toEmail}:`, err?.message || err);
+      console.error(`[insight-mail] ❌ SMTP delivery failed for ${toEmail}:`, err?.message || err);
       // Fall through to console logging so user/admin is never stranded during testing
     }
   }
 
   // Fallback to high-visibility console logging
   console.log('\n======================================================================');
-  console.log('📧 [DRISTIX EMAIL DISPATCHER] PASSWORD RESET INSTRUCTIONS');
+  console.log('📧 [INSIGHT EMAIL DISPATCHER] PASSWORD RESET INSTRUCTIONS');
   console.log('======================================================================');
   console.log(`To:                 ${toEmail} (${recipientName})`);
   console.log(`Subject:            ${subject}`);
@@ -271,29 +271,29 @@ export async function sendRegistrationOtpEmail(
   recipientName: string,
   verificationCode: string
 ): Promise<{ delivered: boolean; mode: 'smtp' | 'brevo' | 'resend' | 'console'; error?: string }> {
-  const subject = `DristiX Verification Code: ${verificationCode} (Google Mail Verification)`;
+  const subject = `Insight Verification Code: ${verificationCode} (Google Mail Verification)`;
 
   const textBody = `Hello ${recipientName},
 
-Welcome to DristiX Accessible Assessment Portal.
+Welcome to Insight Accessible Assessment Portal.
 
 To complete your candidate registration, please verify your Google Mail address using the 6-digit verification code below:
 
 >>> ${verificationCode} <<<
 
-This code will expire in 10 minutes. Only verified Google Mail accounts are eligible to register on DristiX.
+This code will expire in 10 minutes. Only verified Google Mail accounts are eligible to register on Insight.
 
 If you did not initiate this registration, you can safely ignore this email.
 
 Best regards,
-The DristiX Verification Team`;
+The Insight Verification Team`;
 
   const htmlBody = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>DristiX Google Mail Verification</title>
+  <title>Insight Google Mail Verification</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; margin: 0; padding: 24px;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 20px; overflow: hidden; border: 1px solid #e5e7eb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);">
@@ -302,7 +302,7 @@ The DristiX Verification Team`;
         <div style="display: inline-block; background-color: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 9999px; margin-bottom: 12px;">
           <span style="color: #ffffff; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;">GOOGLE MAIL VERIFICATION</span>
         </div>
-        <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">DristiX Assessment Portal</h1>
+        <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Insight Assessment Portal</h1>
         <p style="color: #ccfbf1; margin: 6px 0 0; font-size: 13px;">Candidate Account Registration</p>
       </td>
     </tr>
@@ -310,7 +310,7 @@ The DristiX Verification Team`;
       <td style="padding: 36px 32px;">
         <h2 style="margin: 0 0 16px; font-size: 18px; color: #111827; font-weight: 700;">Hello ${recipientName},</h2>
         <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #4b5563;">
-          Thank you for joining DristiX. Please verify that <strong>${toEmail}</strong> is your genuine Google Mail address by entering this 6-digit verification code in the portal:
+          Thank you for joining Insight. Please verify that <strong>${toEmail}</strong> is your genuine Google Mail address by entering this 6-digit verification code in the portal:
         </p>
 
         <!-- 6-digit Verification Code -->
@@ -327,12 +327,12 @@ The DristiX Verification Team`;
         </div>
 
         <p style="margin: 20px 0 0; font-size: 12px; line-height: 1.6; color: #6b7280;">
-          If you did not initiate this registration on DristiX, please disregard this message.
+          If you did not initiate this registration on Insight, please disregard this message.
         </p>
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0 20px;">
         <p style="margin: 0; font-size: 11px; color: #9ca3af; text-align: center;">
-          Sent by DristiX Automated Candidate Verification Service.
+          Sent by Insight Automated Candidate Verification Service.
         </p>
       </td>
     </tr>
@@ -345,8 +345,8 @@ The DristiX Verification Team`;
   if (env.BREVO_API_KEY) {
     try {
       const rawKey = env.BREVO_API_KEY.trim();
-      const fromEmail = env.SMTP_USER || 'sujalsahu196@gmail.com';
-      const fromName = 'DristiX Examination Portal';
+      const fromEmail = env.SMTP_USER || 'noreply@insight.edu';
+      const fromName = 'Insight Examination Portal';
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: {
@@ -364,11 +364,11 @@ The DristiX Verification Team`;
       });
 
       if (res.ok) {
-        console.log(`[dristix-mail] ✅ Sent registration OTP email via Brevo to: ${toEmail}`);
+        console.log(`[insight-mail] ✅ Sent registration OTP email via Brevo to: ${toEmail}`);
         return { delivered: true, mode: 'brevo' };
       }
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ Brevo OTP delivery error:`, err?.message || err);
+      console.error(`[insight-mail] ❌ Brevo OTP delivery error:`, err?.message || err);
     }
   }
 
@@ -382,7 +382,7 @@ The DristiX Verification Team`;
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: env.EMAIL_FROM || 'DristiX <onboarding@resend.dev>',
+          from: env.EMAIL_FROM || 'Insight <onboarding@resend.dev>',
           to: [toEmail],
           subject,
           html: htmlBody,
@@ -391,11 +391,11 @@ The DristiX Verification Team`;
       });
 
       if (res.ok) {
-        console.log(`[dristix-mail] ✅ Sent registration OTP email via Resend to: ${toEmail}`);
+        console.log(`[insight-mail] ✅ Sent registration OTP email via Resend to: ${toEmail}`);
         return { delivered: true, mode: 'resend' };
       }
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ Resend OTP delivery error:`, err?.message || err);
+      console.error(`[insight-mail] ❌ Resend OTP delivery error:`, err?.message || err);
     }
   }
 
@@ -410,16 +410,16 @@ The DristiX Verification Team`;
         text: textBody,
         html: htmlBody,
       });
-      console.log(`[dristix-mail] ✅ Sent registration OTP email via SMTP to: ${toEmail} (messageId: ${info.messageId})`);
+      console.log(`[insight-mail] ✅ Sent registration OTP email via SMTP to: ${toEmail} (messageId: ${info.messageId})`);
       return { delivered: true, mode: 'smtp' };
     } catch (err: any) {
-      console.error(`[dristix-mail] ❌ SMTP OTP delivery failed for ${toEmail}:`, err?.message || err);
+      console.error(`[insight-mail] ❌ SMTP OTP delivery failed for ${toEmail}:`, err?.message || err);
     }
   }
 
   // Console Fallback for local dev/testing
   console.log('\n======================================================================');
-  console.log('📧 [DRISTIX EMAIL DISPATCHER] GOOGLE MAIL REGISTRATION OTP');
+  console.log('📧 [INSIGHT EMAIL DISPATCHER] GOOGLE MAIL REGISTRATION OTP');
   console.log('======================================================================');
   console.log(`To:                 ${toEmail} (${recipientName})`);
   console.log(`Subject:            ${subject}`);

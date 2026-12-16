@@ -25,7 +25,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onReturnToStudent }) => 
     useAnnouncerStore
       .getState()
       .announce(
-        'DristiX Admin Studio login. Enter administrator username and password, or press Escape to return to Candidate Portal.',
+        'Insight Admin Studio login. Enter administrator username and password, or press Escape to return to Candidate Portal.',
         'assertive',
         true
       );
@@ -72,7 +72,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onReturnToStudent }) => 
             <ShieldCheck className="w-8 h-8" aria-hidden="true" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-theme-text tracking-tight">
-            DristiX Admin Studio
+            Insight Admin Studio
           </h1>
           <p className="text-sm text-theme-text/80 mt-1">
             Restricted access for examiners, test authors, and administrators.
@@ -100,7 +100,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onReturnToStudent }) => 
             <input
               id="admin-username"
               type="text"
-              placeholder="e.g. DristiX-Admin"
+              placeholder="e.g. Insight-Admin"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required

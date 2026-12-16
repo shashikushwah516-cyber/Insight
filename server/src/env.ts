@@ -48,14 +48,14 @@ const schema = z.object({
 
   MONGODB_URI: isProdEnv
     ? z.string().min(1, 'MONGODB_URI is required in production')
-    : z.string().default('mongodb://127.0.0.1:27017/dristix'),
+    : z.string().default('mongodb://127.0.0.1:27017/insight'),
   /** Logical database name, kept separate from the URI so one URI can host
    *  several environments without rewriting the connection string. */
-  MONGODB_DB: z.string().min(1).default('dristix'),
+  MONGODB_DB: z.string().min(1).default('insight'),
 
   JWT_SECRET: isProdEnv
     ? z.string().min(32, 'JWT_SECRET must be at least 32 characters in production')
-    : z.string().default('dristix-super-secure-dev-jwt-secret-key-32-chars-minimum'),
+    : z.string().default('insight-super-secure-dev-jwt-secret-key-32-chars-minimum'),
   ACCESS_TOKEN_TTL: z.coerce.number().int().positive().default(900), // 15 minutes
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
@@ -87,7 +87,7 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_SECURE: optionalEnvBoolean(),
-  EMAIL_FROM: z.string().default('DristiX Security <noreply@dristix.edu>'),
+  EMAIL_FROM: z.string().default('Insight Security <noreply@insight.edu>'),
   CLIENT_URL: z.string().default(process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173'),
 });
 

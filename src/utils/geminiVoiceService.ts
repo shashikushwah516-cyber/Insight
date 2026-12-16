@@ -17,8 +17,8 @@ import { performScroll } from './scrollHelper';
 import { explainEquation, explainGraph, explainDiagram } from './visualMathExplainer';
 import type { Exam } from '../../shared/types';
 
-const API_KEY_STORAGE = 'dristix_gemini_api_key';
-const GROQ_API_KEY_STORAGE = 'dristix_groq_api_key';
+const API_KEY_STORAGE = 'insight_gemini_api_key';
+const GROQ_API_KEY_STORAGE = 'insight_groq_api_key';
 
 /**
  * NO API KEYS LIVE IN THE BROWSER BUNDLE ANY MORE.
@@ -495,7 +495,7 @@ class GeminiVoiceService {
   * ALWAYS produce your "reply" 100% IN NATURAL, ACCURATE, AND POLITE ENGLISH.
   * NEVER output Hindi or Hinglish text in the "reply" field. All confirmations, questions, and announcements must be in clear English.`;
 
-    return `You are DristiX AI Voice Assistant for visually impaired and competitive exam candidates in India.
+    return `You are Insight AI Voice Assistant for visually impaired and competitive exam candidates in India.
 Current System State:
 - Active Screen: "${context.activeView}"
 - Is Exam Submitted: ${context.isSubmitted ? 'YES (Exam is completed and submitted! Candidate is viewing Diagnostic Report)' : 'NO'}
@@ -534,12 +534,12 @@ User Spoken Command: "${rawText}"
 CRITICAL SYSTEM RULES (STRICT COMPLIANCE REQUIRED):
 
 0. STRICT DUAL-LANGUAGE CONSTRAINT (ENTERTAIN ONLY ENGLISH AND HINDI):
-- DristiX AI Voice Assistant is strictly and exclusively constrained to entertain ONLY ENGLISH and HINDI.
+- Insight AI Voice Assistant is strictly and exclusively constrained to entertain ONLY ENGLISH and HINDI.
 - Absolutely NO OTHER LANGUAGE (e.g. Spanish, French, German, Japanese, Chinese, Russian, Arabic, Bengali, Tamil, Telugu, Marathi, Gujarati, Urdu, Kannada, Malayalam, Punjabi, etc.) is supported or permitted.
 - If the candidate speaks in or requests any language other than English or Hindi:
   * DO NOT fulfill the request or translate into that language.
   * Set "action": "UNSUPPORTED_LANGUAGE"
-  * In the "reply" field, politely state in ${userSpeaksHindi ? 'Hindi' : 'English'} that DristiX AI Voice Assistant strictly supports only English and Hindi, and prompt them to speak in English or Hindi.
+  * In the "reply" field, politely state in ${userSpeaksHindi ? 'Hindi' : 'English'} that Insight AI Voice Assistant strictly supports only English and Hindi, and prompt them to speak in English or Hindi.
 
 ${languageRule}
 
@@ -598,7 +598,7 @@ ${languageRule}
 - "LIST_EXAMS": List available exams or tests on this page (e.g. "which tests are available", "is page par kon kon se test available hai", "kaun kaun se test hai", "available exams", "list tests", "tests ke naam batao", "kon se test hai", "is page par kya test hai")
 - "LIST_PRACTICE_DRILLS": List and explain available practice drills on this page (e.g. "read all available practice drills", "read all available practice reels", "list practice drills", "available practice drills", "explain practice drills", "drills ke naam batao", "practice drills dikhao")
 - "LIST_THEMES": Candidate asks which themes are available or asks to list/tell the names of all themes (e.g. "which themes are available", "themes kaun kaun se hain", "list themes", "theme ke naam batao", "sare theme ka name batao", "konsi themes hain").
-- "SELECT_THEME": Candidate asks to select, switch, apply, or set a theme (e.g. "select high contrast theme", "high contrast theme", "dark theme lagao", "teal cream theme", "liquid glass theme"). In "param", provide: "high-contrast", "dark", "teal-cream", or "liquid-glass".
+- "SELECT_THEME": Candidate asks to select, switch, apply, or set a theme (e.g. "select arctic blue theme", "sage green theme", "lavender calm theme", "midnight navy theme"). In "param", provide: "arctic-blue", "sage-green", "lavender-calm", or "midnight-navy".
 - "SET_FONT_SIZE": Candidate asks to increase, decrease, or set font size/scaling (e.g. "font size badhao", "font 150%", "text bada karo", "font chhota karo"). In "param", provide: 100, 125, 150, 175, or 200.
 - "OPEN_SETTINGS": Open Accessibility Preferences and Settings dialog (e.g. "open accessibility preference", "open settings", "accessibility preferences", "settings", "सेटिंग्स खोलो", "एक्सेसिबिलिटी खोलो"). Use this whenever the candidate asks for accessibility settings or preferences. NEVER use START_EXAM for opening settings!
 - "CLOSE_SETTINGS": Close Accessibility Preferences modal (e.g. "close settings", "settings band karo", "close accessibility", "एक्सेसिबिलिटी बंद करो").
@@ -779,8 +779,8 @@ Return ONLY a valid JSON object matching this schema:
         /[\u0900-\u097F]/.test(rawText) ||
         isHindiPreferred(rawText);
       const refusalReply = isHindi
-        ? 'DristiX AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
-        : 'DristiX AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
+        ? 'Insight AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
+        : 'Insight AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
       return this.executeParsedAction(
         {
           action: 'UNSUPPORTED_LANGUAGE',
@@ -958,8 +958,8 @@ Return ONLY a valid JSON object matching this schema:
 
     if (langIntent === 'unsupported' || actionUpper === 'UNSUPPORTED_LANGUAGE' || isOtherLanguageRequested(rawQuery)) {
       const refusalReply = isHindi
-        ? 'DristiX AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
-        : 'DristiX AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
+        ? 'Insight AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
+        : 'Insight AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
       soundEffects.playSelect();
       useAnnouncerStore.getState().announce(refusalReply, 'assertive', true);
       return {
@@ -1075,7 +1075,7 @@ Return ONLY a valid JSON object matching this schema:
       } else if (q?.diagramAiExplanation || q?.diagramDescription || q?.diagramUrl) {
         const dRes = explainDiagram(q, isHindi);
         if (q.diagramUrl || q.diagramAiExplanation || q.diagramDescription) {
-          window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+          window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
         }
         soundEffects.playSelect();
         useAnnouncerStore.getState().announce(dRes.speech, 'assertive', true);
@@ -1123,7 +1123,7 @@ Return ONLY a valid JSON object matching this schema:
       const q = context.currentQuestion;
       const dRes = explainDiagram(q || {}, isHindi);
       if (q?.diagramUrl || q?.diagramAiExplanation || q?.diagramDescription) {
-        window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+        window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
       }
       soundEffects.playSelect();
       useAnnouncerStore.getState().announce(dRes.speech, 'assertive', true);
@@ -1213,7 +1213,7 @@ Return ONLY a valid JSON object matching this schema:
     // Close Visual Diagram Explainer Dialog
     if (context.activeView === 'exam' && (actionUpper === 'CLOSE_DIAGRAM' || queryLower.includes('close diagram') || queryLower.includes('diagram band'))) {
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dristix:close-diagram-explainer'));
+        window.dispatchEvent(new CustomEvent('insight:close-diagram-explainer'));
       }
       const reply = isHindi ? 'डायग्राम विंडो बंद कर दी गई है।' : 'Diagram explainer closed.';
       useAnnouncerStore.getState().announce(reply, 'assertive', true);
@@ -1369,11 +1369,11 @@ Return ONLY a valid JSON object matching this schema:
       soundEffects.playNavigate();
       const reply = isHindi
         ? (name
-            ? `नमस्ते ${name}, आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
-            : 'आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
+            ? `नमस्ते ${name}, आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
+            : 'आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
         : (name
-            ? `Goodbye ${name}, you have been successfully signed out of DristiX. Have a wonderful day!`
-            : 'You have been successfully signed out of DristiX. Have a wonderful day!');
+            ? `Goodbye ${name}, you have been successfully signed out of Insight. Have a wonderful day!`
+            : 'You have been successfully signed out of Insight. Have a wonderful day!');
       useAnnouncerStore.getState().announce(reply, 'polite', true);
       return {
         success: true,
@@ -1530,6 +1530,10 @@ Return ONLY a valid JSON object matching this schema:
       const fontSize = usePreferencesStore.getState().fontSize;
 
       const themeDisplayNames: Record<string, { en: string; hi: string }> = {
+        'arctic-blue': { en: 'Arctic Blue', hi: 'आर्कटिक ब्लू' },
+        'sage-green': { en: 'Sage Green', hi: 'सेज ग्रीन' },
+        'lavender-calm': { en: 'Lavender Calm', hi: 'लैवेंडर काम' },
+        'midnight-navy': { en: 'Midnight Navy', hi: 'मिडनाइट नेवी' },
         'teal-cream': { en: 'Teal & Cream (Ivory)', hi: 'टील एंड क्रीम' },
         'high-contrast': { en: 'High Contrast Black & Yellow', hi: 'हाई कंट्रास्ट ब्लैक एंड येलो' },
         'dark': { en: 'Deep Charcoal Dark', hi: 'डीप चारकोल डार्क' },
@@ -1558,8 +1562,8 @@ Return ONLY a valid JSON object matching this schema:
       const examHighlightsHin = exams.slice(0, 4).map((e, i) => `${i + 1}. ${e.title} (${e.durationMinutes} मिनट, ${e.questionCount} प्रश्न, ${e.difficulty} स्तर)`).join(', ');
 
       const reply = isHindi
-        ? `डैशबोर्ड ओवरव्यू: आप दृष्टिएक्स परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
-        : `Dashboard Overview: You are on the DristiX Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
+        ? `डैशबोर्ड ओवरव्यू: आप इनसाइट परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
+        : `Dashboard Overview: You are on the Insight Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
 
       useAnnouncerStore.getState().announce(reply, 'assertive', true);
       return {
@@ -1792,7 +1796,7 @@ Return ONLY a valid JSON object matching this schema:
 
       if (targetCat) {
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('dristix-filter-category', { detail: { category: targetCat } }));
+          window.dispatchEvent(new CustomEvent('insight-filter-category', { detail: { category: targetCat } }));
         }
         soundEffects.playSelect();
         const reply = isHindi
@@ -2440,44 +2444,13 @@ Return ONLY a valid JSON object matching this schema:
         };
       }
 
-      // 2. High Contrast Theme Selection
-      const isHighContrast =
-        (actionUpper === 'SELECT_THEME' && parsed.param === 'high-contrast') ||
+      // 2. Midnight Navy / Dark Theme Selection
+      const isMidnightNavy =
+        (actionUpper === 'SELECT_THEME' && (parsed.param === 'midnight-navy' || parsed.param === 'dark' || parsed.param === 'high-contrast')) ||
+        queryLower.includes('midnight') ||
+        queryLower.includes('navy') ||
         queryLower.includes('high contrast') ||
-        queryLower.includes('हाई कंट्रास्ट') ||
-        (queryLower.includes('contrast') && (
-          queryLower.includes('high') ||
-          queryLower.includes('select') ||
-          queryLower.includes('apply') ||
-          queryLower.includes('set') ||
-          queryLower.includes('lagao') ||
-          queryLower.includes('karo') ||
-          queryLower.includes('chuno') ||
-          queryLower.includes('theme') ||
-          queryLower.includes('थीम')
-        ));
-
-      if (isHighContrast) {
-        usePreferencesStore.getState().setTheme('high-contrast');
-        soundEffects.playSelect();
-        const reply = isHindi
-          ? 'हाई कंट्रास्ट थीम लागू कर दी गई है। बैकग्राउंड गहरा काला और टेक्स्ट ब्राइट यलो हो गया है।'
-          : 'High Contrast theme has been applied with pure black background and electric yellow text.';
-        useAnnouncerStore.getState().announce(reply, 'assertive', true);
-        return {
-          success: true,
-          intent: 'SELECT_THEME',
-          userQuery: rawQuery,
-          assistantReply: reply,
-          actionExecuted: 'Applied High Contrast Theme',
-        };
-      }
-
-      // 3. Dark Theme Selection
-      const isDarkTheme =
-        (actionUpper === 'SELECT_THEME' && parsed.param === 'dark') ||
-        (!isHighContrast &&
-        (queryLower.includes('dark') || queryLower.includes('डार्क') || queryLower.includes('night mode') || queryLower.includes('नाइट मोड') || queryLower.includes('काला थीम')) &&
+        ((queryLower.includes('dark') || queryLower.includes('डार्क') || queryLower.includes('night mode') || queryLower.includes('नाइट मोड')) &&
         (
           queryLower.includes('theme') ||
           queryLower.includes('थीम') ||
@@ -2491,26 +2464,26 @@ Return ONLY a valid JSON object matching this schema:
           queryLower.includes('chuno')
         ));
 
-      if (isDarkTheme) {
-        usePreferencesStore.getState().setTheme('dark');
+      if (isMidnightNavy) {
+        usePreferencesStore.getState().setTheme('midnight-navy');
         soundEffects.playSelect();
         const reply = isHindi
-          ? 'डार्क थीम लागू कर दी गई है। चारकोल बैकग्राउंड और एमराल्ड ग्रीन एक्सेंट सेट हो गए हैं।'
-          : 'Charcoal Dark theme has been applied with emerald green accents.';
+          ? 'मिडनाइट नेवी थीम लागू कर दी गई है।'
+          : 'Midnight Navy theme has been applied with deep navy background and bright sky accents.';
         useAnnouncerStore.getState().announce(reply, 'assertive', true);
         return {
           success: true,
           intent: 'SELECT_THEME',
           userQuery: rawQuery,
           assistantReply: reply,
-          actionExecuted: 'Applied Dark Theme',
+          actionExecuted: 'Applied Midnight Navy Theme',
         };
       }
 
-      // 4. Teal & Cream Theme Selection
-      const isTealCream =
-        (actionUpper === 'SELECT_THEME' && (parsed.param === 'teal-cream' || parsed.param === 'cream')) ||
-        ((queryLower.includes('teal') || queryLower.includes('cream') || queryLower.includes('ivory') || queryLower.includes('light') || queryLower.includes('लाइट') || queryLower.includes('क्रीम') || queryLower.includes('टील')) &&
+      // 3. Sage Green Theme Selection
+      const isSageGreen =
+        (actionUpper === 'SELECT_THEME' && (parsed.param === 'sage-green' || parsed.param === 'teal-cream')) ||
+        ((queryLower.includes('sage') || queryLower.includes('green') || queryLower.includes('teal') || queryLower.includes('cream')) &&
         (
           queryLower.includes('theme') ||
           queryLower.includes('थीम') ||
@@ -2524,26 +2497,26 @@ Return ONLY a valid JSON object matching this schema:
           queryLower.includes('chuno')
         ));
 
-      if (isTealCream) {
-        usePreferencesStore.getState().setTheme('teal-cream');
+      if (isSageGreen) {
+        usePreferencesStore.getState().setTheme('sage-green');
         soundEffects.playSelect();
         const reply = isHindi
-          ? 'टील एंड क्रीम थीम लागू कर दी गई है। वॉर्म आइवरी बैकग्राउंड और गहरा टील सेट हो गया है।'
-          : 'Teal & Cream theme has been applied with warm ivory background and deep teal accents.';
+          ? 'सेज ग्रीन थीम लागू कर दी गई है।'
+          : 'Sage Green theme has been applied with restful botanical sage surfaces.';
         useAnnouncerStore.getState().announce(reply, 'assertive', true);
         return {
           success: true,
           intent: 'SELECT_THEME',
           userQuery: rawQuery,
           assistantReply: reply,
-          actionExecuted: 'Applied Teal & Cream Theme',
+          actionExecuted: 'Applied Sage Green Theme',
         };
       }
 
-      // 5. Liquid Glass Theme Selection
-      const isLiquidGlass =
-        (actionUpper === 'SELECT_THEME' && (parsed.param === 'liquid-glass' || parsed.param === 'glass')) ||
-        ((queryLower.includes('glass') || queryLower.includes('liquid') || queryLower.includes('purple') || queryLower.includes('frosted') || queryLower.includes('ग्लास') || queryLower.includes('लिक्विड')) &&
+      // 4. Arctic Blue Theme Selection
+      const isArcticBlue =
+        (actionUpper === 'SELECT_THEME' && parsed.param === 'arctic-blue') ||
+        ((queryLower.includes('arctic') || queryLower.includes('blue') || queryLower.includes('light') || queryLower.includes('लाइट')) &&
         (
           queryLower.includes('theme') ||
           queryLower.includes('थीम') ||
@@ -2557,19 +2530,52 @@ Return ONLY a valid JSON object matching this schema:
           queryLower.includes('chuno')
         ));
 
-      if (isLiquidGlass) {
-        usePreferencesStore.getState().setTheme('liquid-glass');
+      if (isArcticBlue) {
+        usePreferencesStore.getState().setTheme('arctic-blue');
         soundEffects.playSelect();
         const reply = isHindi
-          ? 'लिक्विड ग्लास थीम लागू कर दी गई है। फ्रॉस्टेड पर्पल क्रिस्टल सतह सेट हो गई है।'
-          : 'Liquid Glass theme has been applied with frosted amethyst crystal surfaces.';
+          ? 'आर्कटिक ब्लू थीम लागू कर दी गई है।'
+          : 'Arctic Blue theme has been applied with crisp arctic surfaces and ocean blue accents.';
         useAnnouncerStore.getState().announce(reply, 'assertive', true);
         return {
           success: true,
           intent: 'SELECT_THEME',
           userQuery: rawQuery,
           assistantReply: reply,
-          actionExecuted: 'Applied Liquid Glass Theme',
+          actionExecuted: 'Applied Arctic Blue Theme',
+        };
+      }
+
+      // 5. Lavender Calm Theme Selection
+      const isLavenderCalm =
+        (actionUpper === 'SELECT_THEME' && (parsed.param === 'lavender-calm' || parsed.param === 'liquid-glass')) ||
+        ((queryLower.includes('lavender') || queryLower.includes('calm') || queryLower.includes('purple') || queryLower.includes('glass')) &&
+        (
+          queryLower.includes('theme') ||
+          queryLower.includes('थीम') ||
+          queryLower.includes('mode') ||
+          queryLower.includes('मोड') ||
+          queryLower.includes('select') ||
+          queryLower.includes('apply') ||
+          queryLower.includes('set') ||
+          queryLower.includes('lagao') ||
+          queryLower.includes('karo') ||
+          queryLower.includes('chuno')
+        ));
+
+      if (isLavenderCalm) {
+        usePreferencesStore.getState().setTheme('lavender-calm');
+        soundEffects.playSelect();
+        const reply = isHindi
+          ? 'लैवेंडर काम थीम लागू कर दी गई है।'
+          : 'Lavender Calm theme has been applied with soft lavender reading surfaces.';
+        useAnnouncerStore.getState().announce(reply, 'assertive', true);
+        return {
+          success: true,
+          intent: 'SELECT_THEME',
+          userQuery: rawQuery,
+          assistantReply: reply,
+          actionExecuted: 'Applied Lavender Calm Theme',
         };
       }
 
@@ -2905,14 +2911,37 @@ Return ONLY a valid JSON object matching this schema:
       case 'SELECT_OPTION':
       case 'CHOOSE_OPTION':
       case 'OPTION_SELECT': {
-        const opt = Number(parsed.param) || (queryLower.includes('2') ? 2 : queryLower.includes('3') ? 3 : queryLower.includes('4') ? 4 : 1);
+        const paramNum = Number(parsed.param);
+        const opt =
+          Number.isInteger(paramNum) && paramNum >= 1 && paramNum <= 4
+            ? paramNum
+            : (queryLower.includes('1') ? 1 : queryLower.includes('2') ? 2 : queryLower.includes('3') ? 3 : queryLower.includes('4') ? 4 : 0);
         if (context.activeView === 'exam') {
-          // This reply is the only voice for the action — the store's own
-          // announcement is stood down, because the second message would cancel
-          // the first before the candidate heard which option was taken.
+          if (opt < 1 || opt > 4) {
+            spokenReply = isHindi
+              ? 'स्पष्ट नहीं हुआ कि आप कौन सा विकल्प चुनना चाहते हैं। कृपया विकल्प 1, 2, 3 या 4 बोलकर बताएं।'
+              : 'Which option did you mean? Please say "Option 1", "Option 2", "Option 3", or "Option 4".';
+            actionExecuted = 'Clarification Required for Option';
+            break;
+          }
+          const { questions, currentIndex } = useExamStore.getState();
+          const activeQ = questions[currentIndex];
+          const explicitConfirm =
+            queryLower.includes('confirm') ||
+            queryLower.includes('lock') ||
+            queryLower.includes('कन्फर्म') ||
+            queryLower.includes('पक्का');
+          if (!explicitConfirm && activeQ) {
+            const optText = activeQ.options?.[opt - 1] || `Option ${opt}`;
+            spokenReply = isHindi
+              ? `पुष्टि करें: क्या आप विकल्प ${opt} (${optText}) चुनना चाहते हैं? पुष्टि के लिए "कन्फर्म विकल्प ${opt}" या दो बार "विकल्प ${opt}" बोलें।`
+              : `Please confirm: Option ${opt} (${optText}). Say "Confirm option ${opt}" to lock in your choice.`;
+            actionExecuted = `Requested Confirmation for Option ${opt}`;
+            break;
+          }
           examStore.selectOption(opt, { announce: false });
           soundEffects.playSelect();
-          const { questions, currentIndex, selectedOptions } = useExamStore.getState();
+          const { selectedOptions } = useExamStore.getState();
           const total = questions.length;
           const isLastQuestion = currentIndex >= total - 1;
           const allAnswered = Object.keys(selectedOptions).length >= total;
@@ -3051,7 +3080,7 @@ Return ONLY a valid JSON object matching this schema:
             const dRes = explainDiagram(q, isHindi);
             spokenReply = dRes.speech;
             if (q.diagramUrl || q.diagramAiExplanation || q.diagramDescription) {
-              window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+              window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
             }
             actionExecuted = 'Explained Visual Diagram';
           } else {
@@ -3117,16 +3146,26 @@ Return ONLY a valid JSON object matching this schema:
         }
         break;
       }
-      case 'FINAL_SUBMIT':
       case 'CONFIRM_SUBMIT': {
         if (context.activeView === 'exam' && !examStore.isSubmitted) {
-          examStore.setSubmitModalOpen(false);
-          soundEffects.playSuccess();
-          void examStore.submitExam();
-          actionExecuted = 'Final Submitted Exam';
-          spokenReply = isHindi
-            ? 'परीक्षा सफलतापूर्वक सबमिट हो गई है! आपका प्रदर्शन रिपोर्ट लोड हो रहा है।'
-            : 'Final submission confirmed. Submitting your examination now...';
+          if (examStore.isSubmitModalOpen) {
+            examStore.setSubmitModalOpen(false);
+            soundEffects.playSuccess();
+            void examStore.submitExam();
+            actionExecuted = 'Final Submitted Exam';
+            spokenReply = isHindi
+              ? 'परीक्षा सफलतापूर्वक सबमिट हो गई है! आपका प्रदर्शन रिपोर्ट लोड हो रहा है।'
+              : 'Final submission confirmed. Submitting your examination now...';
+          } else {
+            examStore.setSubmitModalOpen(true);
+            soundEffects.playTimerAlert();
+            actionExecuted = 'Opened Submit Confirmation';
+            const total = examStore.questions.length;
+            const answered = Object.keys(examStore.selectedOptions).length;
+            spokenReply = isHindi
+              ? `परीक्षा सबमिट करने से पहले पुष्टि आवश्यक है। आपने ${total} में से ${answered} प्रश्नों के उत्तर दिए हैं। सबमिट करने के लिए "हाँ, सबमिट करो" बोलें, या वापस जाने के लिए "कैंसल" बोलें।`
+              : `Confirmation required before submitting. You have answered ${answered} of ${total} questions. Say "Yes, Final Submit" to submit, or "Cancel" to return to the exam.`;
+          }
         }
         break;
       }
@@ -3264,11 +3303,11 @@ Return ONLY a valid JSON object matching this schema:
           soundEffects.playNavigate();
           spokenReply = isHindi
             ? (name
-                ? `नमस्ते ${name}, आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
-                : 'आप DristiX से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
+                ? `नमस्ते ${name}, आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!`
+                : 'आप Insight से सफलतापूर्वक साइन आउट हो चुके हैं। आपका दिन शुभ हो!')
             : (name
-                ? `Goodbye ${name}, you have been successfully signed out of DristiX. Have a wonderful day!`
-                : 'You have been successfully signed out of DristiX. Have a wonderful day!');
+                ? `Goodbye ${name}, you have been successfully signed out of Insight. Have a wonderful day!`
+                : 'You have been successfully signed out of Insight. Have a wonderful day!');
           actionExecuted = 'Signed out of account';
         }
         break;
@@ -3353,8 +3392,8 @@ Return ONLY a valid JSON object matching this schema:
         const examHighlightsHin = exams.slice(0, 4).map((e, i) => `${i + 1}. ${e.title} (${e.durationMinutes} मिनट, ${e.questionCount} प्रश्न, ${e.difficulty} स्तर)`).join(', ');
 
         spokenReply = isHindi
-          ? `डैशबोर्ड ओवरव्यू: आप दृष्टिएक्स परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
-          : `Dashboard Overview: You are on the DristiX Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
+          ? `डैशबोर्ड ओवरव्यू: आप इनसाइट परीक्षा और अभ्यास पोर्टल डैशबोर्ड पर हैं। ${userIdentHin} पोर्टल में दो मुख्य अनुभाग हैं: पहला, समयबद्ध मॉक परीक्षा श्रृंखला (${exams.length} टेस्ट उपलब्ध हैं, जैसे: ${examHighlightsHin})। दूसरा, प्रैक्टिस एरिना (${drills.length} अभ्यास उपलब्ध हैं जिनमें ऑन-डिमांड संकेत और समाधान शामिल हैं)। सक्रिय थीम: ${themeNameHi} (${fontSize}% टेक्स्ट साइज)। ${trackRecordHin} प्रत्येक परीक्षा का विस्तृत विवरण सुनने के लिए "मॉक टेस्ट लिस्ट" बोलें, प्रैक्टिस शुरू करने के लिए "स्विच टू प्रैक्टिस" कहें, या सीधे टेस्ट शुरू करने के लिए "एसएससी सीजीएल शुरू करो" बोलें।`
+          : `Dashboard Overview: You are on the Insight Examination & Practice Portal Dashboard. ${userIdentEng} The portal offers two core learning tracks: 1. Full-Length Timed Mock Examinations with negative marking (${exams.length} tests available: ${examHighlightsEng}). 2. Practice Arena with untimed skill drills and step-by-step solutions (${drills.length} drills available). Active visual settings: ${themeName} theme at ${fontSize}% text zoom. ${trackRecordEng} Say "Available mock tests" to hear a complete breakdown of each examination, say "Switch to practice" for skill drills, or say "Start SSC CGL" to begin your test immediately.`;
         actionExecuted = 'Announced Comprehensive Dashboard Overview';
         break;
       }
@@ -3420,7 +3459,7 @@ Return ONLY a valid JSON object matching this schema:
           const dRes = explainDiagram(q, isHindi);
           spokenReply = dRes.speech;
           if (q.diagramUrl || q.diagramAiExplanation) {
-            window.dispatchEvent(new CustomEvent('dristix:open-diagram-explainer'));
+            window.dispatchEvent(new CustomEvent('insight:open-diagram-explainer'));
           }
           actionExecuted = 'Explained Visual Diagram';
         } else {
@@ -3445,8 +3484,8 @@ Return ONLY a valid JSON object matching this schema:
       }
       case 'UNSUPPORTED_LANGUAGE': {
         spokenReply = isHindi
-          ? 'DristiX AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
-          : 'DristiX AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
+          ? 'Insight AI वॉयस असिस्टेंट केवल अंग्रेज़ी और हिन्दी भाषा का समर्थन करता है। अन्य किसी भाषा का उपयोग समर्थित नहीं है। कृपया केवल अंग्रेज़ी या हिन्दी में बात करें।'
+          : 'Insight AI Voice Assistant strictly supports only English and Hindi languages. Other languages are not entertained. Please speak in English or Hindi.';
         actionExecuted = 'Refused Unsupported Language';
         break;
       }

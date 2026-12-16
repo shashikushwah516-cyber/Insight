@@ -1,12 +1,14 @@
 import type { SectionDiagnostic, GradeResult } from '../../../shared/types.js';
-import type { ExamDoc, AttemptDoc } from '../models/index.js';
+import type { AttemptDoc } from '../models/index.js';
 import { toGradedQuestion, type QuestionLike } from './question.service.js';
 
-/**
- * Normalises the Map-typed state fields into plain records. Mongoose stores
- * these as Maps but the rest of the code — and the JSON we send — works in
- * plain objects.
- */
+export interface ExamScoringLike {
+  title: string;
+  totalMarks?: number;
+  negativeMarking?: number;
+  showExplanationsAfterSubmit?: boolean;
+}
+
 export function readSelected(attempt: AttemptDoc): Record<string, number> {
   const map = attempt.state?.selectedOptions;
   if (!map) return {};
@@ -20,34 +22,55 @@ export function readMarked(attempt: AttemptDoc): Record<string, boolean> {
 }
 
 /**
- * Scores a closed attempt. This is the ONLY place scoring happens — the browser
- * never receives `correctOption` before this runs, so it cannot compute or forge
- * a score itself.
+ * Scores a closed attempt authoritatively on the server.
+ * Uses per-question marks/negativeMarks when present, otherwise distributes
+ * `exam.totalMarks` evenly across questions and applies `exam.negativeMarking`
+ * in exam mode (0 in practice mode).
  */
 export function gradeAttempt(
   attempt: AttemptDoc,
-  exam: ExamDoc,
-  questions: QuestionLike[]
+  exam: ExamScoringLike,
+  questions: QuestionLike[],
+  timeTakenSeconds?: number
 ): GradeResult {
   const selected = readSelected(attempt);
   const marked = readMarked(attempt);
-  const negativePerWrong = exam.negativeMarking || 0;
+  const isPractice = attempt.mode === 'practice';
+  const defaultNegative = isPractice ? 0 : (exam.negativeMarking || 0);
+  const showExplanations = exam.showExplanationsAfterSubmit !== false;
+
+  const hasExplicitPerQuestionMarks = questions.some((q) => typeof q.marks === 'number' && q.marks > 0);
+  const defaultMarksPerQ =
+    questions.length > 0 && exam.totalMarks && exam.totalMarks > 0
+      ? exam.totalMarks / questions.length
+      : 1;
 
   let attemptedCount = 0;
   let correctCount = 0;
   let incorrectCount = 0;
   let markedCount = 0;
+  let rawScore = 0;
+  let computedMaxScore = 0;
 
   const sectionMap = new Map<string, { total: number; attempted: number; correct: number }>();
 
   const graded = questions.map((q) => {
     const userAnswer = selected[q.id] ?? null;
     const isCorrect = userAnswer !== null && userAnswer === q.correctOption;
+    const qMarks = hasExplicitPerQuestionMarks ? (q.marks ?? 1) : defaultMarksPerQ;
+    const qNeg = isPractice ? 0 : (q.negativeMarks ?? defaultNegative);
+
+    computedMaxScore += qMarks;
 
     if (userAnswer !== null) {
       attemptedCount++;
-      if (isCorrect) correctCount++;
-      else incorrectCount++;
+      if (isCorrect) {
+        correctCount++;
+        rawScore += qMarks;
+      } else {
+        incorrectCount++;
+        rawScore -= qNeg;
+      }
     }
     if (marked[q.id]) markedCount++;
 
@@ -59,15 +82,18 @@ export function gradeAttempt(
     }
     sectionMap.set(q.section, bucket);
 
-    return toGradedQuestion(q, userAnswer, attempt.mode as 'exam' | 'practice');
+    return toGradedQuestion(q, userAnswer, attempt.mode as 'exam' | 'practice', showExplanations);
   });
 
   const totalQuestions = questions.length;
   const unattemptedCount = Math.max(0, totalQuestions - attemptedCount);
-  const maxScore = totalQuestions;
-  const totalScore = Number((correctCount - incorrectCount * negativePerWrong).toFixed(2));
+  const maxScore = hasExplicitPerQuestionMarks
+    ? Number(computedMaxScore.toFixed(2))
+    : Number((exam.totalMarks && exam.totalMarks > 0 ? exam.totalMarks : totalQuestions).toFixed(2));
+  const totalScore = Number(rawScore.toFixed(2));
+  const accuracy = attemptedCount > 0 ? Math.round((correctCount / attemptedCount) * 100) : 0;
   const scorePercentage =
-    totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    maxScore > 0 ? Math.max(0, Math.round((totalScore / maxScore) * 100)) : 0;
 
   const sectionDiagnostics: SectionDiagnostic[] = [...sectionMap.entries()].map(
     ([section, s]) => ({
@@ -88,8 +114,8 @@ export function gradeAttempt(
   }
 
   const verbalSummary: string[] = [
-    `Overall Score: ${totalScore.toFixed(2)} out of ${maxScore} maximum points (${scorePercentage}% correct).`,
-    `Attempted: ${attemptedCount} of ${totalQuestions} questions (${correctCount} correct, ${incorrectCount} incorrect).`,
+    `Overall Score: ${totalScore.toFixed(2)} out of ${maxScore} maximum marks (${scorePercentage}%).`,
+    `Attempted: ${attemptedCount} of ${totalQuestions} questions (${correctCount} correct, ${incorrectCount} incorrect, accuracy ${accuracy}%).`,
     `Unattempted: ${unattemptedCount} questions.`,
     `Marked for review during exam: ${markedCount} questions.`,
     weakAreas.length > 0
@@ -108,8 +134,11 @@ export function gradeAttempt(
     unattemptedCount,
     markedCount,
     scorePercentage,
+    accuracy,
     totalScore,
     maxScore,
+    timeTakenSeconds,
+    showExplanations,
     sectionDiagnostics,
     verbalSummary,
     weakAreas,

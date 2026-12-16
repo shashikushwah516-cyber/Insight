@@ -152,7 +152,7 @@ class SpeechEngine {
     this.internalSpeaking = false;
     this.activeUtterance = null;
     if (typeof window !== 'undefined') {
-      (window as any)._dristixActiveUtterance = null;
+      (window as any)._insightActiveUtterance = null;
     }
     this.lastSpeechEndTime = Date.now();
     if (this.watchdogTimer) {
@@ -419,7 +419,7 @@ class SpeechEngine {
     }
     this.activeUtterance = null;
     if (typeof window !== 'undefined') {
-      (window as any)._dristixActiveUtterance = null;
+      (window as any)._insightActiveUtterance = null;
     }
 
     // Chrome Web Speech API cancel guard: if paused, resume before cancel to avoid freeze
@@ -657,7 +657,7 @@ class SpeechEngine {
     const utterance = new SpeechSynthesisUtterance(cleanText);
     this.activeUtterance = utterance;
     // Retain global reference to protect against Chromium V8 garbage collection bug
-    (window as any)._dristixActiveUtterance = utterance;
+    (window as any)._insightActiveUtterance = utterance;
 
     utterance.rate = this.rate;
     utterance.pitch = this.pitch;
