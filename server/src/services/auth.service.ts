@@ -88,7 +88,7 @@ export async function issuePersistedRefreshToken(
   const expiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
 
   await RefreshToken.create({
-    userId: user._id,
+    userId: String(user._id),
     tokenId: jti,
     tokenHash: hashToken(token),
     familyId: fid,

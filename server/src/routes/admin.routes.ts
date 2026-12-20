@@ -767,7 +767,7 @@ adminRouter.post(
         .object({
           testId: z.string().optional().nullable(),
           testTitle: z.string().optional().nullable(),
-          testType: z.string().optional().nullable(),
+          testType: z.enum(['exam', 'practice', 'Mock Test', 'Practice Test']).optional().nullable(),
           code: z.string().optional().nullable(),
           durationMinutes: z.number().optional().nullable(),
           totalMarks: z.number().optional().nullable(),

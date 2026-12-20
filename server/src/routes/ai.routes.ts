@@ -141,7 +141,7 @@ aiRouter.post(
     const file = (req as unknown as { file?: { buffer: Buffer; mimetype: string; originalname: string } })
       .file;
     if (!file) throw new HttpError(400, 'no_audio', 'No audio was uploaded.');
-    if (file.buffer.length < 1000) {
+    if (file.buffer.length < 350) {
       throw new HttpError(400, 'audio_too_short', 'The recording was too short to transcribe.');
     }
 

@@ -307,6 +307,16 @@ class GeminiVoiceService {
       }
     }
 
+    // Graceful conversational fallback: if the model replied with clean natural-language text
+    // instead of wrapping it in JSON, surface the reply directly as GENERAL_QUERY.
+    if (!raw.startsWith('{') && !raw.startsWith('```') && raw.length >= 2) {
+      return {
+        action: 'GENERAL_QUERY',
+        reply: raw,
+        confidence: 0.7,
+      };
+    }
+
     console.warn('[VoiceService] could not parse model reply as a command:', raw.slice(0, 160));
     return null;
   }
@@ -330,7 +340,7 @@ class GeminiVoiceService {
       try {
         abortController.abort();
       } catch {}
-    }, 6000);
+    }, 15000);
 
     try {
       const messages: { role: 'user' | 'assistant' | 'system'; content: string }[] = [];

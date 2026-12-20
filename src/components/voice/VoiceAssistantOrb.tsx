@@ -22,6 +22,8 @@ import type { LiveSessionState } from '../../utils/geminiLiveVoiceSession';
 import { useExamStore } from '../../store/useExamStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAnnouncerStore } from '../../store/useAnnouncerStore';
+import { getDataSource } from '../../services/dataSource';
+import { getAccessToken } from '../../services/dataSource/apiToken';
 import { soundEffects } from '../../utils/soundEffects';
 import {
   Mic,
@@ -71,7 +73,10 @@ export const VoiceAssistantOrb: React.FC = () => {
     }
     const current = voiceRecognition.getLanguageMode();
     if (current === 'hi-IN' || current === 'en-US') return current;
-    return 'hi-IN';
+    const navLang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
+    const initial: VoiceLangMode = navLang.startsWith('hi') ? 'hi-IN' : 'en-US';
+    voiceRecognition.setLanguage(initial);
+    return initial;
   });
   const langLabel = langMode === 'hi-IN' ? 'हिन्दी' : 'English';
 
@@ -108,7 +113,7 @@ export const VoiceAssistantOrb: React.FC = () => {
       id: 'msg-welcome',
       sender: 'assistant',
       text:
-        (typeof localStorage !== 'undefined' && localStorage.getItem('insight_voice_lang') === 'hi-IN')
+        langMode === 'hi-IN'
           ? 'नमस्ते! मैं इनसाइट AI वॉयस असिस्टेंट हूँ। आप मुझसे हिन्दी में बात कर सकते हैं—मैं आपके सभी आदेशों का पालन करूँगा और हिन्दी में जवाब दूँगा। बोलने के लिए माइक दबाएँ या "V" दबाएँ।'
           : 'Hello! I am the Insight Conversational AI Voice Assistant. You can speak to me in English or Hindi—I will execute your commands and answer in English or Hindi. Tap the microphone or press "V" to speak.',
       timestamp: 0,
@@ -132,18 +137,10 @@ export const VoiceAssistantOrb: React.FC = () => {
     // Global stop speech listener: halt any active assistant speech, abort in-flight requests, and reset state
     const handleStopSpeech = () => {
       geminiVoiceService.abortActiveRequest();
-      if (liveSessionRef.current) {
-        if (liveSessionRef.current.getState() === 'assistant_speaking' || liveSessionRef.current.getState() === 'processing') {
-          liveSessionRef.current.stop();
-          // Short delay then resume listening if orb was active
-          setTimeout(() => {
-            if (isExpanded) {
-              void liveSessionRef.current?.start();
-            }
-          }, 200);
-        }
+      const session = liveSessionRef.current;
+      if (session && (session.getState() === 'assistant_speaking' || session.getState() === 'processing')) {
+        session.interruptSpeaking();
       }
-      setLiveState('listening');
       setInterimTranscript('');
     };
     window.addEventListener('insight-stop-speech', handleStopSpeech);
@@ -220,7 +217,12 @@ export const VoiceAssistantOrb: React.FC = () => {
     }
 
     // 3. Fallback to Gemini/Groq for conversational queries or open-ended speech
-    if (!result && geminiVoiceService.hasApiKey()) {
+    const canUseAiChat =
+      Boolean(getAccessToken()) ||
+      geminiVoiceService.getApiKey().length > 10 ||
+      geminiVoiceService.getGroqApiKey().length > 10 ||
+      !getDataSource;
+    if (!result && geminiVoiceService.hasApiKey() && canUseAiChat) {
       try {
         result = await geminiVoiceService.processTextWithGemini(cleanQuery);
       } catch (err) {
@@ -270,12 +272,16 @@ export const VoiceAssistantOrb: React.FC = () => {
     }
   };
 
+  const handleExecuteQueryRef = useRef(handleExecuteQuery);
+  handleExecuteQueryRef.current = handleExecuteQuery;
+
   const isTogglingRef = useRef(false);
 
   // Primary Voice Toggle: Unified Gemini Live Voice Session with instant fallback
   const handleToggleMic = async () => {
     if (isTogglingRef.current) return;
     isTogglingRef.current = true;
+    soundEffects.unlock();
 
     try {
       const session = liveSessionRef.current;
@@ -494,9 +500,10 @@ export const VoiceAssistantOrb: React.FC = () => {
           setInterimTranscript(transcript);
         } else {
           setInterimTranscript('');
-          // Only execute fallback directly if Gemini Live Session is not active
-          if (!liveSessionRef.current || liveSessionRef.current.getState() === 'idle') {
-            handleExecuteQuery(transcript, alternatives);
+          // Only execute fallback directly if Gemini Live Session is not actively running
+          const live = liveSessionRef.current?.getState();
+          if (!live || live === 'idle' || live === 'error') {
+            void handleExecuteQueryRef.current(transcript, alternatives);
           }
         }
       },

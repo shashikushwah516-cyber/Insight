@@ -74,31 +74,46 @@ class SoundEffectsEngine {
   }
 
   // Soft tone generator
-  private playTone(frequency: number, type: OscillatorType, duration: number, gainValue = 0.22) {
+  private playSequence(
+    notes: Array<{ frequency: number; type?: OscillatorType; delaySec: number; durationSec: number; gain: number }>,
+    endDelayMs: number
+  ) {
     if (!this.enabled) return;
+    let started = false;
     try {
       this.initCtx();
       if (!this.ctx) return;
 
       this.notifySoundStart();
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
+      started = true;
+      const now = this.ctx.currentTime;
 
-      osc.type = type;
-      osc.frequency.setValueAtTime(frequency, this.ctx.currentTime);
+      for (const note of notes) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        if (note.type) osc.type = note.type;
+        osc.frequency.setValueAtTime(note.frequency, now + note.delaySec);
+        gain.gain.setValueAtTime(note.gain, now + note.delaySec);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + note.delaySec + note.durationSec);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + note.delaySec);
+        osc.stop(now + note.delaySec + note.durationSec);
+      }
 
-      gain.gain.setValueAtTime(gainValue, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
-
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-
-      osc.start();
-      osc.stop(this.ctx.currentTime + duration);
-      this.notifySoundEnd(duration * 1000 + 40);
+      this.notifySoundEnd(endDelayMs);
     } catch {
-      // Audio playback failsafe
+      if (started) {
+        this.notifySoundEnd(0);
+      }
     }
+  }
+
+  private playTone(frequency: number, type: OscillatorType, duration: number, gainValue = 0.22) {
+    this.playSequence(
+      [{ frequency, type, delaySec: 0, durationSec: duration, gain: gainValue }],
+      duration * 1000 + 40
+    );
   }
 
   // Earcon: Navigation (Next / Previous)
@@ -113,27 +128,13 @@ class SoundEffectsEngine {
 
   // Earcon: Marked for Review (Chime)
   playMark() {
-    if (!this.enabled) return;
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      this.notifySoundStart();
-      const now = this.ctx.currentTime;
-      [523.25, 659.25].forEach((freq, idx) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-        gain.gain.setValueAtTime(0.22, now + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.12);
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-        osc.start(now + idx * 0.08);
-        osc.stop(now + idx * 0.08 + 0.12);
-      });
-      this.notifySoundEnd(240);
-    } catch {
-      // safe fallback
-    }
+    this.playSequence(
+      [
+        { frequency: 523.25, delaySec: 0, durationSec: 0.12, gain: 0.22 },
+        { frequency: 659.25, delaySec: 0.08, durationSec: 0.12, gain: 0.22 },
+      ],
+      240
+    );
   }
 
   // Earcon: Clear Selection
@@ -143,100 +144,49 @@ class SoundEffectsEngine {
 
   // Earcon: Microphone Started Listening (Ascending double chime)
   playMicStart() {
-    if (!this.enabled) return;
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      this.notifySoundStart();
-      const now = this.ctx.currentTime;
-      [523.25, 783.99].forEach((freq, idx) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-        gain.gain.setValueAtTime(0.25, now + idx * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.14);
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-        osc.start(now + idx * 0.09);
-        osc.stop(now + idx * 0.09 + 0.14);
-      });
-      this.notifySoundEnd(280);
-    } catch {}
+    this.playSequence(
+      [
+        { frequency: 523.25, type: 'sine', delaySec: 0, durationSec: 0.14, gain: 0.25 },
+        { frequency: 783.99, type: 'sine', delaySec: 0.09, durationSec: 0.14, gain: 0.25 },
+      ],
+      280
+    );
   }
 
   // Earcon: Microphone Paused/Stopped (Descending gentle chime)
   playMicStop() {
-    if (!this.enabled) return;
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      this.notifySoundStart();
-      const now = this.ctx.currentTime;
-      [659.25, 440].forEach((freq, idx) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-        gain.gain.setValueAtTime(0.18, now + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.12);
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-        osc.start(now + idx * 0.08);
-        osc.stop(now + idx * 0.08 + 0.12);
-      });
-      this.notifySoundEnd(240);
-    } catch {}
+    this.playSequence(
+      [
+        { frequency: 659.25, type: 'sine', delaySec: 0, durationSec: 0.12, gain: 0.18 },
+        { frequency: 440, type: 'sine', delaySec: 0.08, durationSec: 0.12, gain: 0.18 },
+      ],
+      240
+    );
   }
 
   // Earcon: Timer Milestone Alert
   playTimerAlert() {
-    if (!this.enabled) return;
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      this.notifySoundStart();
-      const now = this.ctx.currentTime;
-      [880, 880, 880].forEach((freq, idx) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-        osc.frequency.setValueAtTime(freq, now + idx * 0.15);
-        gain.gain.setValueAtTime(0.25, now + idx * 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.15 + 0.1);
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-        osc.start(now + idx * 0.15);
-        osc.stop(now + idx * 0.15 + 0.1);
-      });
-      this.notifySoundEnd(480);
-    } catch {
-      // safe fallback
-    }
+    this.playSequence(
+      [
+        { frequency: 880, delaySec: 0, durationSec: 0.1, gain: 0.25 },
+        { frequency: 880, delaySec: 0.15, durationSec: 0.1, gain: 0.25 },
+        { frequency: 880, delaySec: 0.3, durationSec: 0.1, gain: 0.25 },
+      ],
+      480
+    );
   }
 
   // Earcon: Submission Celebration Fanfare
   playSuccess() {
-    if (!this.enabled) return;
-    try {
-      this.initCtx();
-      if (!this.ctx) return;
-      this.notifySoundStart();
-      const now = this.ctx.currentTime;
-      [440, 554.37, 659.25, 880].forEach((freq, idx) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-        osc.frequency.setValueAtTime(freq, now + idx * 0.1);
-        gain.gain.setValueAtTime(0.25, now + idx * 0.1);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.1 + 0.25);
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-        osc.start(now + idx * 0.1);
-        osc.stop(now + idx * 0.1 + 0.25);
-      });
-      this.notifySoundEnd(620);
-    } catch {
-      // safe fallback
-    }
+    this.playSequence(
+      [
+        { frequency: 440, delaySec: 0, durationSec: 0.25, gain: 0.25 },
+        { frequency: 554.37, delaySec: 0.1, durationSec: 0.25, gain: 0.25 },
+        { frequency: 659.25, delaySec: 0.2, durationSec: 0.25, gain: 0.25 },
+        { frequency: 880, delaySec: 0.3, durationSec: 0.25, gain: 0.25 },
+      ],
+      620
+    );
   }
 }
 

@@ -5,8 +5,9 @@ import { speechEngine } from './speechEngine';
 import { useAnnouncerStore } from '../store/useAnnouncerStore';
 import { useExamStore } from '../store/useExamStore';
 import { soundEffects } from './soundEffects';
-import { voiceRecognition, isHindiPreferred } from './voiceRecognition';
+import { voiceRecognition } from './voiceRecognition';
 import { getDataSource } from '../services/dataSource';
+import { getAccessToken } from '../services/dataSource/apiToken';
 import { audioNoiseFilter } from './audioNoiseFilter';
 import type { NoiseFilteredPipeline } from './audioNoiseFilter';
 
@@ -46,6 +47,7 @@ export class GeminiLiveVoiceSession {
   private silenceTimer: any = null;
   private finalCommitTimer: any = null;
   private audioOutputSettleTimer: any = null;
+  private assistantSpeakSafetyTimer: any = null;
   private micUnmuteTimer: any = null;
   private isAudioOutputActive: boolean = false;
   /**
@@ -66,6 +68,7 @@ export class GeminiLiveVoiceSession {
   private unbindTranscript: (() => void) | null = null;
   private unbindStopSpeech: (() => void) | null = null;
   private currentSpeechTranscript: string = '';
+  private hasFinalSpeechTranscript: boolean = false;
   private currentAlternatives: string[] = [];
   private currentUtteranceId: number = 0;
   private ambientNoiseFloor: number = 15;
@@ -177,6 +180,9 @@ export class GeminiLiveVoiceSession {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.audioContext = new AudioCtx();
+      if (this.audioContext.state === 'suspended') {
+        await this.audioContext.resume().catch(() => {});
+      }
 
       // Setup Web Audio DSP noise cancellation and voice enhancement pipeline
       this.noisePipeline = audioNoiseFilter.createNoiseFilteredPipeline(this.audioContext, stream);
@@ -205,6 +211,9 @@ export class GeminiLiveVoiceSession {
           }
 
           this.currentSpeechTranscript = clean;
+          if (isFinal) {
+            this.hasFinalSpeechTranscript = true;
+          }
           if (alternatives && alternatives.length > 0) {
             this.currentAlternatives = alternatives.filter(
               (a) => !isPhantomNoise(a) && !speechEngine.isTextEcho(a)
@@ -287,6 +296,9 @@ export class GeminiLiveVoiceSession {
         }
         if (this.noisePipeline?.gainNode && this.audioContext) {
           try {
+            if (this.audioContext.state === 'suspended') {
+              void this.audioContext.resume().catch(() => {});
+            }
             this.noisePipeline.gainNode.gain.setValueAtTime(1.0, this.audioContext.currentTime);
           } catch {}
         }
@@ -350,6 +362,7 @@ export class GeminiLiveVoiceSession {
     // 4. Drain audio and transcript buffers so no output sound enters recording
     this.audioChunks = [];
     this.currentSpeechTranscript = '';
+    this.hasFinalSpeechTranscript = false;
     this.currentAlternatives = [];
     this.hasSpokenInCurrentChunk = false;
     this.speechConsecutiveFrames = 0;
@@ -378,10 +391,15 @@ export class GeminiLiveVoiceSession {
     if (this.audioOutputSettleTimer) {
       clearTimeout(this.audioOutputSettleTimer);
     }
+    if (this.assistantSpeakSafetyTimer) {
+      clearTimeout(this.assistantSpeakSafetyTimer);
+      this.assistantSpeakSafetyTimer = null;
+    }
 
     // Discard any residual speech buffer immediately
     this.audioChunks = [];
     this.currentSpeechTranscript = '';
+    this.hasFinalSpeechTranscript = false;
     this.currentAlternatives = [];
     this.hasSpokenInCurrentChunk = false;
     this.speechConsecutiveFrames = 0;
@@ -409,6 +427,9 @@ export class GeminiLiveVoiceSession {
       // 2. Restore Web Audio DSP gain
       if (this.noisePipeline?.gainNode && this.audioContext) {
         try {
+          if (this.audioContext.state === 'suspended') {
+            void this.audioContext.resume().catch(() => {});
+          }
           this.noisePipeline.gainNode.gain.setValueAtTime(1.0, this.audioContext.currentTime);
         } catch {}
       }
@@ -416,6 +437,7 @@ export class GeminiLiveVoiceSession {
       // 3. Freshly clear buffers before user speaks
       this.audioChunks = [];
       this.currentSpeechTranscript = '';
+      this.hasFinalSpeechTranscript = false;
       this.currentAlternatives = [];
       this.hasSpokenInCurrentChunk = false;
       this.speechConsecutiveFrames = 0;
@@ -450,8 +472,12 @@ export class GeminiLiveVoiceSession {
           ? 'audio/mp4'
           : '';
 
-      // Record from the DSP noise-filtered stream (with rumble, mains hum, and high-frequency hiss removed)
-      const streamToRecord = this.noisePipeline?.filteredStream || this.mediaStream;
+      // Record from DSP noise-filtered stream when AudioContext is active; fall back directly
+      // to the hardware microphone stream if AudioContext is suspended so audio is never silent.
+      const canUseFiltered =
+        this.audioContext?.state === 'running' &&
+        Boolean(this.noisePipeline?.filteredStream?.getAudioTracks().length);
+      const streamToRecord = canUseFiltered ? this.noisePipeline!.filteredStream : this.mediaStream;
       const recorder = new MediaRecorder(streamToRecord, mimeType ? { mimeType } : undefined);
 
       recorder.ondataavailable = (e) => {
@@ -465,7 +491,7 @@ export class GeminiLiveVoiceSession {
           clearTimeout(this.segmentTimeout);
           this.segmentTimeout = null;
         }
-        if (this.hasSpokenInCurrentChunk && this.audioChunks.length > 0 && this.isRunning) {
+        if (this.hasSpokenInCurrentChunk && (this.audioChunks.length > 0 || this.currentSpeechTranscript.trim()) && this.isRunning) {
           const blobType = recorder.mimeType || 'audio/webm';
           const fullAudioBlob = new Blob(this.audioChunks, { type: blobType });
           this.audioChunks = [];
@@ -512,6 +538,10 @@ export class GeminiLiveVoiceSession {
     const checkVolume = () => {
       if (!this.isRunning || !this.analyser) return;
 
+      if (this.audioContext?.state === 'suspended') {
+        void this.audioContext.resume().catch(() => {});
+      }
+
       this.analyser.getByteFrequencyData(dataArray);
 
       // Compute speech-band audio power (bins 3 to 45 correspond roughly to ~300Hz-3500Hz)
@@ -544,6 +574,9 @@ export class GeminiLiveVoiceSession {
         }
         if (this.noisePipeline?.gainNode && this.audioContext) {
           try {
+            if (this.audioContext.state === 'suspended') {
+              void this.audioContext.resume().catch(() => {});
+            }
             this.noisePipeline.gainNode.gain.setValueAtTime(1.0, this.audioContext.currentTime);
           } catch {}
         }
@@ -560,6 +593,7 @@ export class GeminiLiveVoiceSession {
       ) {
         this.audioChunks = [];
         this.currentSpeechTranscript = '';
+        this.hasFinalSpeechTranscript = false;
         this.currentAlternatives = [];
         this.hasSpokenInCurrentChunk = false;
         this.speechConsecutiveFrames = 0;
@@ -647,7 +681,15 @@ export class GeminiLiveVoiceSession {
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       try {
         this.mediaRecorder.stop();
+        return;
       } catch {}
+    }
+
+    if (this.isRunning && (this.currentSpeechTranscript.trim() || this.audioChunks.length > 0)) {
+      const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+      this.audioChunks = [];
+      this.hasSpokenInCurrentChunk = false;
+      void this.dispatchAudioToGemini(blob);
     }
   }
 
@@ -664,32 +706,31 @@ export class GeminiLiveVoiceSession {
     //    and the one that works: the browser recogniser is kept only as a
     //    fallback below, because it receives no audio when Google's speech
     //    service is unreachable.
-    let capturedTranscript = this.currentSpeechTranscript.trim();
-    if (isPhantomNoise(capturedTranscript) || speechEngine.isTextEcho(capturedTranscript)) {
-      capturedTranscript = '';
-    }
+    const browserInterimOrFinal = this.currentSpeechTranscript.trim();
+    const hasConfirmedFinalBrowserTranscript = this.hasFinalSpeechTranscript && Boolean(browserInterimOrFinal);
+    this.hasFinalSpeechTranscript = false;
 
-    if (!capturedTranscript && audioBlob && audioBlob.size > 1000) {
+    let capturedTranscript =
+      hasConfirmedFinalBrowserTranscript &&
+      !isPhantomNoise(browserInterimOrFinal) &&
+      !speechEngine.isTextEcho(browserInterimOrFinal)
+        ? browserInterimOrFinal
+        : '';
+
+    const hasSessionToken = Boolean(getAccessToken());
+    if (!capturedTranscript && hasSessionToken && audioBlob && audioBlob.size >= 350) {
       try {
         const examState = useExamStore.getState();
         const activeQNum = examState.currentIndex + 1;
         const totalQ = examState.questions?.length || 0;
         const examTitle = examState.currentExam?.title || '';
-        const inHindi =
-          voiceRecognition.getLanguageMode() === 'hi-IN' ||
-          (typeof localStorage !== 'undefined' && localStorage.getItem('insight_voice_lang') === 'hi-IN') ||
-          isHindiPreferred();
-        const dynamicPrompt = inHindi
-          ? (examTitle
-              ? `परीक्षा: ${examTitle}। सक्रिय प्रश्न संख्या ${activeQNum} कुल ${totalQ} में से। विकल्प 1, 2, 3, 4। अगला प्रश्न, पिछला सवाल, सवाल पढ़ो, समझाओ, सबमिट, समय बताओ, वापस, बैक।`
-              : 'अभ्यर्थी पोर्टल निर्देश: एसएससी सीजीएल, आरआरबी एनटीपीसी, परीक्षा शुरू करो, डैशबोर्ड, एनालिटिक्स, सवाल पढ़ो, टेस्ट लिस्ट, वापस।')
-          : (examTitle
-              ? `Exam: ${examTitle}. Active Question: ${activeQNum} of ${totalQ}. Options 1, 2, 3, 4. Next question, Previous question, Read question, Explain, Submit exam, Time.`
-              : 'Candidate portal commands: SSC CGL, RRB NTPC, Start exam, List exams, Practice arena, Analytics, Back to catalog.');
+        const bilingualPrompt = examTitle
+          ? `Exam: ${examTitle}. Q${activeQNum}/${totalQ}. English or Hindi: Option 1, 2, 3, 4, Next question, Previous, Read question, Explain, Submit, Timer; विकल्प 1, 2, 3, 4, अगला सवाल, पिछला सवाल, प्रश्न पढ़ो, समझाओ, सबमिट, समय बताओ।`
+          : 'Insight Student Portal voice commands in English or Hindi: List exams, Start SSC CGL, Practice Arena, Dashboard, Analytics, Back, Login; टेस्ट लिस्ट, परीक्षा शुरू करो, प्रैक्टिस, डैशबोर्ड, वापस, लॉगिन।';
 
+        // Omit forced single-language hint so Whisper handles both English and Hindi accurately in one pass.
         const result = await getDataSource().ai.transcribe(audioBlob, 'clip.webm', {
-          prompt: dynamicPrompt,
-          language: inHindi ? 'hi' : 'en',
+          prompt: bilingualPrompt,
         });
         if (this.currentUtteranceId !== thisUtteranceId || !this.isRunning) return;
         capturedTranscript = result.text.trim();
@@ -706,9 +747,8 @@ export class GeminiLiveVoiceSession {
         console.warn('[Live Voice] server transcription failed:', err);
         const errMsg = err instanceof Error ? err.message : String(err);
         if (
-          errMsg.includes('Session expired') ||
-          errMsg.includes('Authentication required') ||
-          errMsg.includes('401')
+          hasSessionToken &&
+          (errMsg.includes('Session expired') || errMsg.includes('401'))
         ) {
           this.stop();
           this.callbacks.onError?.('Session expired. Voice assistant stopped.');
@@ -717,17 +757,25 @@ export class GeminiLiveVoiceSession {
       }
     }
 
-    // Fallback: if the server could not transcribe, give the browser recogniser
-    // a brief chance before giving up.
-    if (!capturedTranscript && this.hasSpokenInCurrentChunk) {
-      const waitStart = Date.now();
-      while (!this.currentSpeechTranscript.trim() && Date.now() - waitStart < 1200) {
-        await new Promise((r) => setTimeout(r, 60));
-        if (!this.isRunning || this.currentUtteranceId !== thisUtteranceId) return;
-      }
-      capturedTranscript = this.currentSpeechTranscript.trim();
-      if (isPhantomNoise(capturedTranscript) || speechEngine.isTextEcho(capturedTranscript)) {
-        capturedTranscript = '';
+    // Fallback: use any browser SpeechRecognition transcript (interim or delayed final)
+    // if server transcription was unavailable, unauthenticated, or returned empty.
+    if (!capturedTranscript) {
+      if (
+        browserInterimOrFinal &&
+        !isPhantomNoise(browserInterimOrFinal) &&
+        !speechEngine.isTextEcho(browserInterimOrFinal)
+      ) {
+        capturedTranscript = browserInterimOrFinal;
+      } else if (this.hasSpokenInCurrentChunk) {
+        const waitStart = Date.now();
+        while (!this.currentSpeechTranscript.trim() && Date.now() - waitStart < 1200) {
+          await new Promise((r) => setTimeout(r, 60));
+          if (!this.isRunning || this.currentUtteranceId !== thisUtteranceId) return;
+        }
+        capturedTranscript = this.currentSpeechTranscript.trim();
+        if (isPhantomNoise(capturedTranscript) || speechEngine.isTextEcho(capturedTranscript)) {
+          capturedTranscript = '';
+        }
       }
     }
 
@@ -779,7 +827,12 @@ export class GeminiLiveVoiceSession {
     }
 
     // 3. Fallback to Gemini / Groq Text LLM for natural language queries (e.g. conversational questions)
-    if (!result && capturedTranscript && geminiVoiceService.hasApiKey()) {
+    if (
+      !result &&
+      capturedTranscript &&
+      geminiVoiceService.hasApiKey() &&
+      (hasSessionToken || geminiVoiceService.getApiKey().length > 10 || geminiVoiceService.getGroqApiKey().length > 10)
+    ) {
       try {
         result = await geminiVoiceService.processTextWithGemini(capturedTranscript);
       } catch (err) {
@@ -806,14 +859,29 @@ export class GeminiLiveVoiceSession {
     if (result && result.intent !== 'UNRECOGNIZED' && result.assistantReply) {
       this.callbacks.onResult?.(result);
 
-      // Assistant speaking state: for a locally recognised command the reply is
-      // already being spoken, and this must not restart it. When the answer
-      // came from the LLM instead, nothing has spoken yet — announce it so both
-      // the candidate and the ARIA live region get the same text.
-      this.setState('assistant_speaking');
       this.currentSpeechTranscript = '';
       if (!speechEngine.isSpeaking()) {
         useAnnouncerStore.getState().announce(result.assistantReply, 'assertive', true);
+      }
+
+      if (this.assistantSpeakSafetyTimer) {
+        clearTimeout(this.assistantSpeakSafetyTimer);
+        this.assistantSpeakSafetyTimer = null;
+      }
+
+      if (speechEngine.enabled && speechEngine.isSpeaking()) {
+        this.setState('assistant_speaking');
+        const safetyMs = Math.min(45000, Math.max(6000, result.assistantReply.length * 95));
+        this.assistantSpeakSafetyTimer = setTimeout(() => {
+          this.assistantSpeakSafetyTimer = null;
+          if (this.isRunning && this.state === 'assistant_speaking' && !speechEngine.isSpeaking()) {
+            this.handleAudioOutputEnd();
+          }
+        }, safetyMs);
+      } else {
+        // TTS is disabled or suppressed: resume listening promptly instead of freezing in assistant_speaking
+        this.setState('listening');
+        this.startSegmentRecording();
       }
     } else {
       // Acoustic noise, silence, or phantom token: resume listening silently without speaking
@@ -874,6 +942,11 @@ export class GeminiLiveVoiceSession {
       this.audioOutputSettleTimer = null;
     }
 
+    if (this.assistantSpeakSafetyTimer) {
+      clearTimeout(this.assistantSpeakSafetyTimer);
+      this.assistantSpeakSafetyTimer = null;
+    }
+
     if (this.micUnmuteTimer) {
       clearTimeout(this.micUnmuteTimer);
       this.micUnmuteTimer = null;
@@ -892,7 +965,15 @@ export class GeminiLiveVoiceSession {
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       try {
         this.mediaRecorder.stop();
+        return;
       } catch {}
+    }
+
+    if (this.isRunning && (this.currentSpeechTranscript.trim() || this.audioChunks.length > 0)) {
+      const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+      this.audioChunks = [];
+      this.hasSpokenInCurrentChunk = false;
+      void this.dispatchAudioToGemini(blob);
     }
     this.mediaRecorder = null;
     this.audioChunks = [];
@@ -941,11 +1022,17 @@ export class GeminiLiveVoiceSession {
       this.audioOutputSettleTimer = null;
     }
 
+    if (this.assistantSpeakSafetyTimer) {
+      clearTimeout(this.assistantSpeakSafetyTimer);
+      this.assistantSpeakSafetyTimer = null;
+    }
+
     this.isAudioOutputActive = false;
 
     // 2. Discard residual speech buffers immediately
     this.audioChunks = [];
     this.currentSpeechTranscript = '';
+    this.hasFinalSpeechTranscript = false;
     this.currentAlternatives = [];
     this.hasSpokenInCurrentChunk = false;
     this.speechConsecutiveFrames = 0;
